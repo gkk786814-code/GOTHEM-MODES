@@ -4,11 +4,16 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const PORT = process.env.PORT || 3000;
 const TZ_NAME = process.env.TZ_NAME || 'Asia/Riyadh';
 const DATA = path.join(process.env.DATA_DIR || __dirname, 'data.json');
-const INDEX = path.join(__dirname, 'index.html');
+/* الملفات المسموح تنعرض فقط (data.json ما ينعرض أبد) */
+const FILES = {
+  '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'],
+  '/index.js': ['index.js', 'text/javascript']
+};
 const WEEK = 7 * 864e5;
 const EMOJIS = ['🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
 
@@ -121,9 +126,6 @@ const pubUser = u => ({
   id: u.id, name: u.name, username: u.username, bio: u.bio || '',
   hasAvatar: !!u.avatar, hasBanner: !!u.banner, imgV: u.imgV || 0
 });
-const isAdmin = (t, id) => t.ownerId === id || !!(t.members[id] && t.members[id].isAdmin);
-const memberUsers = t => db.users.filter(u => t.members[u.id]);
-
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_AVATAR = 200000, MAX_BANNER = 450000;
 /* null = ما فيه صورة، false = غير صالحة */
@@ -133,9 +135,25 @@ function imgOk(v, max) {
   return v;
 }
 
+/* ضغط الردود الكبيرة عشان الموقع يصير أخف */
+function reply(res, code, headers, data) {
+  if (data.length > 1024 && /\bgzip\b/.test(res.req.headers['accept-encoding'] || '')) {
+    data = zlib.gzipSync(data);
+    headers['Content-Encoding'] = 'gzip';
+  }
+  res.writeHead(code, headers);
+  res.end(data);
+}
 function send(res, code, obj) {
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(obj));
+  reply(res, code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, Buffer.from(JSON.stringify(obj)));
+}
+function serveFile(req, res, file, type) {
+  const full = path.join(__dirname, file);
+  const st = fs.statSync(full);
+  const tag = '"' + st.size + '-' + Math.round(st.mtimeMs) + '"';
+  const headers = { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', ETag: tag };
+  if (req.headers['if-none-match'] === tag) { res.writeHead(304, headers); return res.end(); }
+  reply(res, 200, headers, fs.readFileSync(full));
 }
 function readBody(req) {
   return new Promise((ok, no) => {
@@ -145,6 +163,19 @@ function readBody(req) {
     req.on('error', no);
   });
 }
+
+
+/* تحديد المحاولات */
+const hits = {};
+function limited(key, max, ms) { const h = hits[key]; return !!h && h.n >= max && Date.now() - h.t < ms; }
+function hit(key, ms) {
+  const h = hits[key] && Date.now() - hits[key].t < ms ? hits[key] : { n: 0, t: Date.now() };
+  h.n++; hits[key] = h;
+}
+
+const isAdmin = (t, id) => t.ownerId === id || !!(t.members[id] && t.members[id].isAdmin);
+const memberUsers = t => db.users.filter(u => t.members[u.id]);
+
 function news(t, text) {
   t.news.push({ id: nid(), text, t: Date.now() });
   t.news = t.news.slice(-200);
@@ -164,24 +195,14 @@ function ensureDaily(t) {
   }));
   if (added) { t.rev++; save(); }
 }
-setInterval(() => db.teams.forEach(ensureDaily), 60 * 1000);
-
-/* تحديد المحاولات */
-const hits = {};
-function limited(key, max, ms) { const h = hits[key]; return !!h && h.n >= max && Date.now() - h.t < ms; }
-function hit(key, ms) {
-  const h = hits[key] && Date.now() - hits[key].t < ms ? hits[key] : { n: 0, t: Date.now() };
-  h.n++; hits[key] = h;
-}
-
 /* ---------- مسارات الفريق: /api/t/:id/... ---------- */
 function teamRoute(req, res, me, t, sub, url, body) {
   const m = req.method;
   const ok = extra => { t.rev++; save(); send(res, 200, Object.assign({ ok: true }, extra)); };
   const bad = (msg, code) => send(res, code || 400, { error: msg });
   const admin = isAdmin(t, me.id), owner = t.ownerId === me.id;
-  const adminOnly = () => { if (!admin) bad('هذا الشي للأونر فقط', 403); return admin; };
-  const ownerOnly = () => { if (!owner) bad('هذا الشي للأونر الأساسي فقط', 403); return owner; };
+  const adminOnly = () => { if (!admin) bad('هذا الشي لليدر فقط', 403); return admin; };
+  const ownerOnly = () => { if (!owner) bad('هذا الشي لليدر الأساسي فقط', 403); return owner; };
   let mm;
 
   if (m === 'GET' && sub === 'state') {
@@ -200,7 +221,7 @@ function teamRoute(req, res, me, t, sub, url, body) {
   }
 
   if (m === 'POST' && sub === 'leave') {
-    if (owner) return bad('أنت الأونر، تقدر تحذف الفريق من صفحة الإدارة');
+    if (owner) return bad('أنت الليدر الأساسي، تقدر تحذف الفريق من لوحة التحكم');
     delete t.members[me.id];
     t.tasks = t.tasks.filter(x => x.assignee !== me.id);
     news(t, '🚪 ' + me.name + ' طلع من الفريق');
@@ -246,9 +267,9 @@ function teamRoute(req, res, me, t, sub, url, body) {
     if (!u || !mem) return bad('غير موجود', 404);
     if (m === 'POST' && mm[2]) {
       if (!ownerOnly()) return;
-      if (id === t.ownerId) return bad('ما تقدر تغيّر الأونر الأساسي');
+      if (id === t.ownerId) return bad('ما تقدر تغيّر الليدر الأساسي');
       mem.isAdmin = !!body.owner;
-      news(t, mem.isAdmin ? '🤝 ' + u.name + ' صار شريك الأونر' : '🔻 ' + u.name + ' ما عاد شريك أونر');
+      news(t, mem.isAdmin ? '🤝 ' + u.name + ' صار ليدر' : '🔻 ' + u.name + ' ما عاد ليدر');
       return ok();
     }
     if (m === 'PATCH' && !mm[2]) {
@@ -258,8 +279,8 @@ function teamRoute(req, res, me, t, sub, url, body) {
     }
     if (m === 'DELETE' && !mm[2]) {
       if (id === me.id) return bad('ما تقدر تحذف نفسك');
-      if (id === t.ownerId) return bad('ما تقدر تحذف الأونر الأساسي');
-      if (mem.isAdmin && !owner) return bad('بس الأونر الأساسي يطرد شريك أونر', 403);
+      if (id === t.ownerId) return bad('ما تقدر تحذف الليدر الأساسي');
+      if (mem.isAdmin && !owner) return bad('بس الليدر الأساسي يطرد ليدر ثاني', 403);
       delete t.members[id];
       t.tasks = t.tasks.filter(x => x.assignee !== id);
       t.code = makeCode();           /* رمز جديد عشان المطرود ما يرجع بالقديم */
@@ -298,9 +319,12 @@ function teamRoute(req, res, me, t, sub, url, body) {
     const title = clean(body.title, 120);
     if (!title) return bad('اكتب عنوان المهمة');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : todayStr();
-    const targets = body.assignee === 'all' ? memberUsers(t).map(u => u.id) : [+body.assignee];
+    const targets = body.assignee === 'all' ? memberUsers(t).map(u => u.id)
+      : [...new Set((Array.isArray(body.assignees) ? body.assignees : [body.assignee]).map(Number))].filter(a => t.members[a]);
+    if (!targets.length) return bad('اختر عضو على الأقل');
+    news(t, '🎯 مهمة جديدة: «' + title + '»');
     targets.forEach(a => {
-      if (t.members[a]) t.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, percent: 0 });
+      t.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, percent: 0 });
     });
     return ok();
   }
@@ -381,6 +405,8 @@ function teamRoute(req, res, me, t, sub, url, body) {
 
   return bad('غير موجود', 404);
 }
+
+setInterval(() => db.teams.forEach(ensureDaily), 60 * 1000);
 
 /* ---------- الراوتر ---------- */
 function route(req, res, p, url, body) {
@@ -510,10 +536,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
-    if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(fs.readFileSync(INDEX));
-    }
+    if (req.method === 'GET' && Object.prototype.hasOwnProperty.call(FILES, p)) return serveFile(req, res, ...FILES[p]);
     let im;
     if (req.method === 'GET' && (im = p.match(/^\/img\/(\d+)\/(avatar|banner)$/))) return serveImg(res, +im[1], im[2]);
     if (p.indexOf('/api/') !== 0) { res.writeHead(404); return res.end('not found'); }
