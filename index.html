@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>موقع الفريق</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--bg:#090d1a;--panel:#161e36;--solid:#141b30;--panel2:rgba(48,61,100,.45);--line:rgba(140,165,230,.18);--text:#eef2ff;--muted:#98a5c6;--accent:#6cb6ff;--violet:#a98bff;--good:#4fd1a1;--warn:#ffc15c;--bad:#ff7384;--gold:#ffd166}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -201,6 +202,11 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 .tabs2 button.on{background:var(--panel2);border-color:var(--accent);color:#fff;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chips button{margin:0}
+/* ---------- شاشة التحميل ---------- */
+.boot{max-width:380px;margin:25vh auto 0;text-align:center;padding:0 14px}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);margin:0 auto 14px;animation:spinr .9s linear infinite}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.boot .muted{margin-bottom:12px}
 /* ---------- سطر المهمة ---------- */
 .trow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 .trow:last-child{border:none}
@@ -223,6 +229,8 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 <body>
 <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="toast"></div>
+
+<div id="boot" class="boot" style="display:block"><div class="spin" id="spin"></div><p class="muted" id="bootmsg">جاري التحميل...</p><div id="bootbtns"></div><noscript><p class="muted">الموقع يحتاج جافا سكريبت.</p></noscript></div>
 
 <div class="wrapx">
 <!-- دخول -->
