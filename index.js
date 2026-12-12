@@ -377,7 +377,7 @@ function newsItem(n) { return '<div class="news">' + esc(n.text) + ' <span class
 function taskCard(t) {
   var mineT = t.assignee === me.id, can = mineT || me.isAdmin;
   return '<div class="card task ' + (t.percent === 100 ? 'done' : '') + '">' +
-    '<div class="row"><b>' + esc(t.title) + (t.tpl ? ' <span class="tag">🔁 يومي</span>' : '') + '</b><span class="tag">' + (mineT ? '' : esc(uname(t.assignee)) + ' · ') + t.date + '</span></div>' +
+    '<div class="row"><b>' + esc(t.title) + (t.tpl ? ' <span class="tag">🔁 يومي</span>' : '') + (t.self ? ' <span class="tag">✋ سجّلها بنفسه</span>' : '') + '</b><span class="tag">' + (mineT ? '' : esc(uname(t.assignee)) + ' · ') + t.date + '</span></div>' +
     (t.desc ? '<p class="muted">' + esc(t.desc) + '</p>' : '') + bar(t.percent) +
     (can ? '<input type="range" id="rg_' + t.id + '" min="0" max="100" step="5" value="' + t.percent + '" onchange="setPct(' + t.id + ',this.value)" aria-label="نسبة الإنجاز">' : '') +
     (mineT && t.percent < 100 ? '<button class="sm on" onclick="setPct(' + t.id + ',100)">✅ خلصتها</button>' : '') +
@@ -445,6 +445,30 @@ function homeView() {
     }).join('') + '</div></div>' : '');
 }
 
+function dayBefore(s) { var d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
+/* الأوسمة والإنجازات */
+function achievements(ts) {
+  var done = ts.filter(function (t) { return t.percent === 100; }), days = {}, streak = 0, c = today();
+  done.forEach(function (t) { days[t.date] = 1; });
+  if (!days[c]) c = dayBefore(c);
+  while (days[c]) { streak++; c = dayBefore(c); }
+  var n = done.length;
+  var list = [
+    ['🌱', 'أول إنجاز', n >= 1], ['🔥', '5 مهام', n >= 5], ['🏅', '10 مهام', n >= 10], ['💎', '25 مهمة', n >= 25],
+    ['👑', '50 مهمة', n >= 50], ['📅', 'يومين ورا بعض', streak >= 2], ['⚡', '5 أيام ورا بعض', streak >= 5],
+    ['💯', 'كل مهامه 100%', ts.length >= 3 && n === ts.length]
+  ];
+  return { streak: streak, html: '<div class="badges">' + list.map(function (b) {
+    return '<div class="badge ' + (b[2] ? 'on' : '') + '" title="' + b[1] + '"><span>' + b[0] + '</span><small>' + b[1] + '</small></div>';
+  }).join('') + '</div>' };
+}
+function reportDone() {
+  var t = val('dn_title').trim(); if (!t) return toast('اكتب وش اللي خلصته', true);
+  api('/t/' + teamId + '/done', 'POST', { title: t }).then(function () {
+    clear(['dn_title']); confetti(); toast('انحسبت لك ✅'); return load();
+  }).catch(function () {});
+}
+
 var VIEWS = {
 
   dash: function () {
@@ -462,7 +486,9 @@ var VIEWS = {
   mine: function () {
     var ts = S.tasks.filter(function (t) { return t.assignee === me.id; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
     var open = ts.filter(function (t) { return t.percent < 100; }), done = ts.filter(function (t) { return t.percent === 100; });
-    return '<div class="card"><h3>🎯 مهامي</h3><div class="stats"><div><b>' + open.length + '</b><span class="muted">باقية</span></div><div><b>' + done.length +
+    return '<div class="card"><h3>🏁 خلصت شي؟ سجّله</h3><p class="muted" style="margin-bottom:8px">لو المهمة موجودة عندك تنكمّل 100%، ولو مو موجودة تنضاف وتنحسب لك.</p>' +
+      '<input id="dn_title" maxlength="120" placeholder="وش اللي خلصته؟" onkeydown="if(event.key===\'Enter\')reportDone()"><button class="b" onclick="reportDone()">سجّل الإنجاز</button></div>' +
+      '<div class="card"><h3>🎯 مهامي</h3><div class="stats"><div><b>' + open.length + '</b><span class="muted">باقية</span></div><div><b>' + done.length +
       '</b><span class="muted">خلصتها</span></div><div><b>' + pct(ts) + '%</b><span class="muted">إنجازي</span></div></div>' + bar(pct(ts)) + '</div>' +
       (open.map(taskCard).join('') || '<div class="card"><p class="muted">ما عليك شي الحين 🎉</p></div>') +
       (done.length ? '<h3>✅ المنجزة</h3>' + done.slice(0, 15).map(taskCard).join('') : '');
@@ -495,7 +521,8 @@ var VIEWS = {
   chat: function () {
     return '<div class="card"><h3>🆘 شات المساعدة</h3><p class="muted" style="margin-bottom:8px">اكتب سؤالك والفريق يرد عليك.</p><div class="msgs" id="msgs">' +
       (S.chat.map(function (m) {
-        return '<div class="msg ' + (m.userId === me.id ? 'me ' : '') + (lastMsg && m.id > lastMsg ? 'fresh' : '') + '">' + av(findUser(m.userId), 30) +
+        return '<div class="msg ' + (m.userId === me.id ? 'me ' : '') + (lastMsg && m.id > lastMsg ? 'fresh' : '') + '">' +
+          '<span onclick="openProfile(' + m.userId + ')" style="cursor:pointer">' + av(findUser(m.userId), 30) + '</span>' +
           '<div class="mb"><small>' + esc(uname(m.userId)) + ' · ' + when(m.t) + '</small>' + esc(m.text) + '</div></div>';
       }).join('') || '<p class="muted">ما فيه رسائل.</p>') + '</div>' +
       '<input id="chat_text" placeholder="اكتب رسالتك..." maxlength="500" onkeydown="if(event.key===\'Enter\')sendChat()"><button class="b" onclick="sendChat()">إرسال</button></div>';
@@ -509,15 +536,20 @@ var VIEWS = {
     var u = findUser(viewUser || me.id) || me;
     var ts = S.tasks.filter(function (t) { return t.assignee === u.id; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
     var log = S.news.filter(function (n) { return n.text.indexOf(' ' + u.name + ' ') >= 0 && /أنجز|تقدم/.test(n.text); }).slice().reverse();
+    var wf = new Date(S.team.weekStart).toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' });
+    var wk = ts.filter(function (t) { return t.date >= wf; }), ac = achievements(ts);
     return '<div class="card"><select id="pu" onchange="setViewUser(this.value)" style="margin:0">' +
       S.users.map(function (x) { return '<option value="' + x.id + '"' + (x.id === u.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>' +
       '<div class="card"><div class="ban"' + (u.hasBanner ? ' style="background-image:url(' + img(u, 'banner') + ')"' : '') + '></div><div class="pav">' + av(u, 88) + '</div>' +
       '<h3 style="margin-top:6px">' + esc(u.name) + ' <span class="tag">' + esc(rname(u.roleId)) + '</span> ' + ownerTag(u) + '</h3>' +
       '<p class="muted">@' + esc(u.username) + '</p>' + (u.bio ? '<p class="bio">' + esc(u.bio) + '</p>' : '') + '</div>' +
-      '<div class="card"><div class="stats"><div><b>' + ts.length + '</b><span class="muted">مهمة</span></div><div><b>' + ts.filter(function (t) { return t.percent === 100; }).length +
-      '</b><span class="muted">منجزة</span></div><div><b>' + pct(ts) + '%</b><span class="muted">المتوسط</span></div></div>' + bar(pct(ts)) + '</div>' +
+      '<div class="card"><h3>📈 التقدم</h3><div class="stats" style="grid-template-columns:repeat(2,1fr)"><div><b>' + ts.length + '</b><span class="muted">مهمة</span></div><div><b>' +
+      ts.filter(function (t) { return t.percent === 100; }).length + '</b><span class="muted">منجزة</span></div><div><b>' + ac.streak + '🔥</b><span class="muted">أيام ورا بعض</span></div><div><b>' + wk.length +
+      '</b><span class="muted">مهام الأسبوع</span></div></div>' +
+      '<span class="muted">الإنجاز الكلي</span>' + bar(pct(ts)) + '<span class="muted">إنجاز هذا الأسبوع</span>' + bar(pct(wk)) + '</div>' +
+      '<div class="card"><h3>🏅 الإنجازات</h3>' + ac.html + '</div>' +
       (u.id === me.id ? profileForm(u) : '') +
-      '<div class="card"><h3>ملف الإنجاز</h3>' + (ts.map(function (t) { return '<div class="news"><div class="row"><span>' + esc(t.title) + (t.tpl ? ' 🔁' : '') + '</span><span class="tag">' + t.date + '</span></div>' + bar(t.percent) + '</div>'; }).join('') || '<p class="muted">ما فيه مهام.</p>') + '</div>' +
+      '<div class="card"><h3>ملف الإنجاز</h3>' + (ts.map(function (t) { return '<div class="news"><div class="row"><span>' + esc(t.title) + (t.tpl ? ' 🔁' : '') + (t.self ? ' ✋' : '') + '</span><span class="tag">' + t.date + '</span></div>' + bar(t.percent) + '</div>'; }).join('') || '<p class="muted">ما فيه مهام.</p>') + '</div>' +
       '<div class="card"><h3>سجل التقدم</h3>' + (log.map(newsItem).join('') || '<p class="muted">ما فيه شي للحين.</p>') + '</div>' +
       (u.id === me.id && !me.primary ? '<div class="card"><button class="sm danger" onclick="leaveTeam()">🚪 مغادرة الفريق</button></div>' : '');
   },
