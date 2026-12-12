@@ -1,0 +1,298 @@
+'use strict';
+/* موقع الفريق — بدون أي مكتبات خارجية (Node فقط) */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const DATA = path.join(__dirname, 'data.json');
+const INDEX = path.join(__dirname, 'index.html');
+
+/* ---------- التخزين (ملف data.json) ---------- */
+let db = null;
+try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { db = null; }
+if (!db) {
+  db = {
+    users: [], roles: [], tasks: [], ideas: [], chat: [], news: [],
+    settings: { launchDate: Date.now() + 7 * 864e5 }, seq: 1, rev: 1
+  };
+}
+db.secret = db.secret || crypto.randomBytes(32).toString('hex');
+const nid = () => db.seq++;
+
+let timer = null;
+function save() {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    try { fs.writeFileSync(DATA, JSON.stringify(db)); } catch (e) { console.error('save error', e.message); }
+  }, 300);
+}
+
+/* ---------- الباسورد والتوكن ---------- */
+function hashPw(pw) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
+}
+function checkPw(pw, stored) {
+  const parts = String(stored).split(':');
+  if (parts.length !== 2) return false;
+  const a = Buffer.from(crypto.scryptSync(String(pw), parts[0], 32).toString('hex'));
+  const b = Buffer.from(parts[1]);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function sign(id) {
+  const p = Buffer.from(JSON.stringify({ id, exp: Date.now() + 30 * 864e5 })).toString('base64url');
+  return p + '.' + crypto.createHmac('sha256', db.secret).update(p).digest('base64url');
+}
+function verify(t) {
+  const parts = String(t).split('.');
+  if (parts.length !== 2) return null;
+  const e = crypto.createHmac('sha256', db.secret).update(parts[0]).digest('base64url');
+  if (e.length !== parts[1].length || !crypto.timingSafeEqual(Buffer.from(e), Buffer.from(parts[1]))) return null;
+  try {
+    const d = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+    return d.exp > Date.now() ? d.id : null;
+  } catch (e2) { return null; }
+}
+
+/* حساب الأدمن أول مرة */
+if (!db.users.length) {
+  const u = String(process.env.ADMIN_USER || 'admin').toLowerCase();
+  const p = process.env.ADMIN_PASS || 'admin123';
+  db.users.push({ id: nid(), username: u, name: 'المدير', hash: hashPw(p), isAdmin: true, roleId: null });
+  console.log('تم إنشاء حساب الأدمن:', u);
+  save();
+}
+
+/* ---------- أدوات ---------- */
+const clean = (s, n) => String(s == null ? '' : s).trim().slice(0, n || 500);
+const pub = u => ({ id: u.id, name: u.name, username: u.username, isAdmin: u.isAdmin, roleId: u.roleId });
+function send(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((ok, no) => {
+    let d = '';
+    req.on('data', c => { d += c; if (d.length > 1e5) { no(new Error('big')); req.destroy(); } });
+    req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch (e) { ok({}); } });
+    req.on('error', no);
+  });
+}
+function news(text) {
+  db.news.push({ id: nid(), text, t: Date.now() });
+  db.news = db.news.slice(-200);
+}
+
+const fails = {};
+function tooMany(ip) {
+  const f = fails[ip];
+  return f && f.n >= 10 && Date.now() - f.t < 10 * 60e3;
+}
+
+/* ---------- الراوتر ---------- */
+async function route(req, res, p, url, body) {
+  const m = req.method;
+
+  if (m === 'POST' && p === '/api/login') {
+    const ip = req.socket.remoteAddress || 'x';
+    if (tooMany(ip)) return send(res, 429, { error: 'محاولات كثيرة، انتظر شوي' });
+    const u = db.users.find(x => x.username === clean(body.username, 40).toLowerCase());
+    if (!u || !checkPw(body.password || '', u.hash)) {
+      const f = fails[ip] && Date.now() - fails[ip].t < 10 * 60e3 ? fails[ip] : { n: 0 };
+      f.n++; f.t = Date.now(); fails[ip] = f;
+      return send(res, 400, { error: 'الاسم أو الباسورد غلط' });
+    }
+    delete fails[ip];
+    return send(res, 200, { token: sign(u.id) });
+  }
+
+  const uid = verify((req.headers.authorization || '').slice(7));
+  const me = db.users.find(u => u.id === uid);
+  if (!me) return send(res, 401, { error: 'سجل دخولك أول' });
+
+  const ok = () => { db.rev++; save(); send(res, 200, { ok: true }); };
+  const bad = (msg, code) => send(res, code || 400, { error: msg });
+  const adminOnly = () => { if (!me.isAdmin) { bad('هذا الشي للإداري فقط', 403); return false; } return true; };
+  let mm;
+
+  if (m === 'GET' && p === '/api/state') {
+    if (+url.searchParams.get('rev') === db.rev) return send(res, 200, { same: true });
+    return send(res, 200, {
+      rev: db.rev, me: pub(me), users: db.users.map(pub), roles: db.roles, tasks: db.tasks,
+      ideas: db.ideas, chat: db.chat.slice(-150), news: db.news.slice(-100),
+      settings: { launchDate: db.settings.launchDate }
+    });
+  }
+
+  /* المستخدمين */
+  if (m === 'POST' && p === '/api/users') {
+    if (!adminOnly()) return;
+    const username = clean(body.username, 40).toLowerCase();
+    const password = String(body.password || '');
+    if (!username || password.length < 4) return bad('اكتب اسم مستخدم وباسورد (4 حروف على الأقل)');
+    if (db.users.some(u => u.username === username)) return bad('اسم المستخدم مأخوذ');
+    db.users.push({
+      id: nid(), username, name: clean(body.name, 40) || username, hash: hashPw(password),
+      isAdmin: !!body.isAdmin, roleId: body.roleId ? +body.roleId : null
+    });
+    return ok();
+  }
+  if ((mm = p.match(/^\/api\/users\/(\d+)$/))) {
+    if (!adminOnly()) return;
+    const id = +mm[1];
+    const u = db.users.find(x => x.id === id);
+    if (!u) return bad('غير موجود', 404);
+    if (m === 'PATCH') {
+      if ('roleId' in body) u.roleId = body.roleId ? +body.roleId : null;
+      return ok();
+    }
+    if (m === 'DELETE') {
+      if (id === me.id) return bad('ما تقدر تحذف نفسك');
+      db.users = db.users.filter(x => x.id !== id);
+      db.tasks = db.tasks.filter(t => t.assignee !== id);
+      return ok();
+    }
+  }
+  if (m === 'POST' && p === '/api/password') {
+    if (!checkPw(body.oldPass || '', me.hash)) return bad('الباسورد القديم غلط');
+    if (String(body.newPass || '').length < 4) return bad('الباسورد الجديد قصير');
+    me.hash = hashPw(body.newPass);
+    return ok();
+  }
+
+  /* الرولات */
+  if (m === 'POST' && p === '/api/roles') {
+    if (!adminOnly()) return;
+    const name = clean(body.name, 40);
+    if (!name) return bad('اكتب اسم الرول');
+    db.roles.push({ id: nid(), name, duties: clean(body.duties, 800), tasks: clean(body.tasks, 800) });
+    return ok();
+  }
+  if ((mm = p.match(/^\/api\/roles\/(\d+)$/))) {
+    if (!adminOnly()) return;
+    const id = +mm[1];
+    const r = db.roles.find(x => x.id === id);
+    if (!r) return bad('غير موجود', 404);
+    if (m === 'PUT') {
+      r.name = clean(body.name, 40) || r.name;
+      r.duties = clean(body.duties, 800);
+      r.tasks = clean(body.tasks, 800);
+      return ok();
+    }
+    if (m === 'DELETE') {
+      db.roles = db.roles.filter(x => x.id !== id);
+      db.users.forEach(u => { if (u.roleId === id) u.roleId = null; });
+      return ok();
+    }
+  }
+
+  /* المهام */
+  if (m === 'POST' && p === '/api/tasks') {
+    if (!adminOnly()) return;
+    const title = clean(body.title, 120);
+    if (!title) return bad('اكتب عنوان المهمة');
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : new Date().toISOString().slice(0, 10);
+    const targets = body.assignee === 'all' ? db.users.map(u => u.id) : [+body.assignee];
+    targets.forEach(a => {
+      if (db.users.some(u => u.id === a))
+        db.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, percent: 0 });
+    });
+    return ok();
+  }
+  if ((mm = p.match(/^\/api\/tasks\/(\d+)$/))) {
+    const id = +mm[1];
+    const t = db.tasks.find(x => x.id === id);
+    if (!t) return bad('غير موجود', 404);
+    if (m === 'PATCH') {
+      if (t.assignee !== me.id && !me.isAdmin) return bad('مو مهمتك', 403);
+      const pc = Math.max(0, Math.min(100, Math.round(+body.percent || 0)));
+      const old = t.percent;
+      t.percent = pc;
+      const who = db.users.find(u => u.id === t.assignee);
+      const name = who ? who.name : '؟';
+      if (pc === 100 && old < 100) news('✅ ' + name + ' أنجز المهمة «' + t.title + '» — 100%');
+      else if (pc > old) news('📈 ' + name + ' تقدم في «' + t.title + '» — النسبة ' + pc + '%');
+      return ok();
+    }
+    if (m === 'DELETE') {
+      if (!adminOnly()) return;
+      db.tasks = db.tasks.filter(x => x.id !== id);
+      return ok();
+    }
+  }
+
+  /* الأفكار */
+  if (m === 'POST' && p === '/api/ideas') {
+    const text = clean(body.text, 600);
+    if (!text) return bad('اكتب الفكرة');
+    db.ideas.push({ id: nid(), text, by: me.id, t: Date.now(), up: [], down: [], status: 'pending' });
+    news('💡 ' + me.name + ' اقترح فكرة جديدة');
+    return ok();
+  }
+  if ((mm = p.match(/^\/api\/ideas\/(\d+)(?:\/(vote|decide))?$/))) {
+    const id = +mm[1];
+    const i = db.ideas.find(x => x.id === id);
+    if (!i) return bad('غير موجود', 404);
+    if (m === 'POST' && mm[2] === 'vote') {
+      const key = +body.v === 1 ? 'up' : 'down';
+      const other = key === 'up' ? 'down' : 'up';
+      i[other] = i[other].filter(x => x !== me.id);
+      i[key] = i[key].includes(me.id) ? i[key].filter(x => x !== me.id) : i[key].concat(me.id);
+      return ok();
+    }
+    if (m === 'POST' && mm[2] === 'decide') {
+      if (!adminOnly()) return;
+      if (['pending', 'trash', 'ready'].indexOf(body.status) < 0) return bad('خطأ');
+      i.status = body.status;
+      if (i.status === 'ready') news('🟢 فكرة صارت جاهزة للتطبيق');
+      return ok();
+    }
+    if (m === 'DELETE' && !mm[2]) {
+      if (!adminOnly()) return;
+      db.ideas = db.ideas.filter(x => x.id !== id);
+      return ok();
+    }
+  }
+
+  /* الشات */
+  if (m === 'POST' && p === '/api/chat') {
+    const text = clean(body.text, 500);
+    if (!text) return bad('الرسالة فاضية');
+    db.chat.push({ id: nid(), userId: me.id, text, t: Date.now() });
+    db.chat = db.chat.slice(-300);
+    return ok();
+  }
+
+  /* الإعدادات */
+  if (m === 'PUT' && p === '/api/settings') {
+    if (!adminOnly()) return;
+    const d = +body.launchDate;
+    if (!d) return bad('تاريخ غلط');
+    db.settings.launchDate = d;
+    news('⏳ تم تحديث موعد الإطلاق التجريبي');
+    return ok();
+  }
+
+  return bad('غير موجود', 404);
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    const p = url.pathname;
+    if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(fs.readFileSync(INDEX));
+    }
+    if (p.indexOf('/api/') !== 0) { res.writeHead(404); return res.end('not found'); }
+    const body = req.method === 'GET' ? {} : await readBody(req);
+    await route(req, res, p, url, body);
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, { error: 'خطأ بالسيرفر' });
+  }
+});
+
+server.listen(PORT, () => console.log('Team Hub on', PORT));
