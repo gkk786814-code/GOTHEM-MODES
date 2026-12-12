@@ -5,30 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>موقع الفريق</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#090d1a;--panel:rgba(24,32,56,.74);--solid:#141b30;--panel2:rgba(48,61,100,.45);--line:rgba(140,165,230,.18);--text:#eef2ff;--muted:#98a5c6;--accent:#6cb6ff;--violet:#a98bff;--good:#4fd1a1;--warn:#ffc15c;--bad:#ff7384;--gold:#ffd166}
+:root{--bg:#090d1a;--panel:#161e36;--solid:#141b30;--panel2:rgba(48,61,100,.45);--line:rgba(140,165,230,.18);--text:#eef2ff;--muted:#98a5c6;--accent:#6cb6ff;--violet:#a98bff;--good:#4fd1a1;--warn:#ffc15c;--bad:#ff7384;--gold:#ffd166}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Tajawal',system-ui,sans-serif;font-size:16px;line-height:1.6;min-height:100vh;overflow-x:hidden}
 a{color:var(--accent)}
 
-/* ---------- الخلفية المتحركة ---------- */
-.aurora{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
-.aurora i{position:absolute;width:60vmax;height:60vmax;border-radius:50%;opacity:.3;background:radial-gradient(circle,var(--c) 0,transparent 65%);animation:drift var(--d) ease-in-out infinite alternate}
-.aurora i:nth-child(1){--c:#3b6bff;--d:17s;top:-25vmax;right:-20vmax}
-.aurora i:nth-child(2){--c:#8b4dff;--d:23s;bottom:-30vmax;left:-20vmax}
-.aurora i:nth-child(3){--c:#10b9a0;--d:29s;top:30vh;left:35vw}
-@keyframes drift{to{transform:translate(14vw,12vh) scale(1.25)}}
-#stars{position:fixed;inset:0;z-index:-1;pointer-events:none}
+/* ---------- الخلفية (ثابتة وخفيفة + نقاط قليلة تتحرك) ---------- */
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(circle at 90% 0,rgba(59,107,255,.22),transparent 45%),radial-gradient(circle at 0 100%,rgba(139,77,255,.2),transparent 45%)}
+.dots{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.dots i{position:absolute;bottom:-8px;width:5px;height:5px;border-radius:50%;background:#9fbcff;opacity:.35;animation:rise-dot 18s linear infinite}
+.dots i:nth-child(1){left:8%}.dots i:nth-child(2){left:22%;animation-delay:-5s;animation-duration:23s}.dots i:nth-child(3){left:37%;animation-delay:-11s}
+.dots i:nth-child(4){left:55%;animation-delay:-2s;animation-duration:27s}.dots i:nth-child(5){left:68%;animation-delay:-14s}.dots i:nth-child(6){left:81%;animation-delay:-8s;animation-duration:21s}.dots i:nth-child(7){left:93%;animation-delay:-17s;animation-duration:25s}
+@keyframes rise-dot{to{transform:translateY(-105vh)}}
 
 /* ---------- الأساسيات ---------- */
-header{position:sticky;top:0;z-index:5;background:rgba(12,17,32,.86);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:9px 14px;height:56px}
+header{position:sticky;top:0;z-index:5;background:#0d1324;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:9px 14px;height:56px}
 header h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 header .sp1{margin-inline-start:auto}
 .logo{display:inline-block;animation:float 3.5s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-6px) rotate(6deg)}}
 main{max-width:880px;margin:0 auto;padding:18px 14px 70px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 10px 30px rgba(0,0,0,.22);transition:border-color .25s,transform .25s}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;transition:border-color .2s}
 .card:hover{border-color:rgba(130,170,255,.4)}
 .card .card{background:var(--panel2);box-shadow:none}
 .enter>*{animation:rise .55s cubic-bezier(.2,.8,.25,1) both}
@@ -47,11 +46,10 @@ input[type=range]{padding:0;border:none;background:none;accent-color:var(--accen
 input[type=file]{padding:7px;font-size:14px}
 textarea{resize:vertical;min-height:64px}
 button{font-family:inherit}
-button.b{position:relative;overflow:hidden;background:linear-gradient(110deg,var(--accent),var(--violet),var(--accent));background-size:220% 100%;color:#081020;border:none;border-radius:11px;padding:10px 20px;font-size:16px;font-weight:700;cursor:pointer;animation:flow 4s linear infinite;transition:transform .15s,box-shadow .2s}
-button.b:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(120,150,255,.4)}
+button.b{position:relative;overflow:hidden;background:linear-gradient(110deg,var(--accent),var(--violet),var(--accent));color:#081020;border:none;border-radius:11px;padding:10px 20px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .15s}
+button.b:hover{transform:translateY(-2px)}
 button.b:active{transform:scale(.97)}
 button.b:disabled{opacity:.6;cursor:wait}
-@keyframes flow{to{background-position:-220% 0}}
 button.w{width:100%}
 button.sm{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:4px 12px;font-size:13px;cursor:pointer;margin-inline-end:6px;transition:transform .15s,border-color .2s}
 button.sm:hover{transform:translateY(-1px);border-color:var(--accent)}
@@ -72,12 +70,11 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 
 /* ---------- الصفحة الرئيسية ---------- */
 .welcome{text-align:center;padding:22px 0 18px}
-.rocket{font-size:68px;line-height:1.2;display:inline-block;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 0 22px rgba(130,160,255,.7))}
-.welcome h2{font-size:clamp(26px,6vw,38px);font-weight:900;line-height:1.35;background:linear-gradient(100deg,#fff,var(--accent),var(--violet),#fff);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 6s linear infinite}
+.rocket{font-size:68px;line-height:1.2;display:inline-block;animation:float 3s ease-in-out infinite}
+.welcome h2{font-size:clamp(26px,6vw,38px);font-weight:900;line-height:1.35;color:#cfe0ff}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
 .choice{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--panel);color:var(--text);padding:28px 18px;cursor:pointer;text-align:center;font-size:16px;transition:transform .2s ease-out,box-shadow .25s}
-.choice:hover{box-shadow:0 18px 45px rgba(90,120,255,.3)}
-.choice::before{content:"";position:absolute;width:260px;height:260px;left:var(--mx,50%);top:var(--my,0);transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(130,170,255,.28),transparent 65%);pointer-events:none}
+.choice:hover{transform:translateY(-5px);border-color:var(--accent)}
 .choice .ic{display:block;font-size:50px;line-height:1.3;animation:float 3.2s ease-in-out infinite}
 .choice:nth-child(2) .ic{animation-delay:-1.6s}
 .choice b{display:block;font-size:22px;margin:6px 0 2px}
@@ -89,7 +86,7 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 .team b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- النوافذ ---------- */
-.modal{position:fixed;inset:0;z-index:30;background:rgba(3,6,14,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;animation:fade .25s both}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(3,6,14,.72);display:flex;align-items:center;justify-content:center;padding:16px;animation:fade .25s both}
 .modal .box{width:100%;max-width:420px;max-height:92vh;overflow:auto;background:var(--solid);border:1px solid var(--line);border-radius:22px;padding:20px;animation:pop .35s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{opacity:0;transform:scale(.85) translateY(20px)}}
@@ -101,12 +98,11 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 #jn_code{direction:ltr;text-align:center;font-size:28px;letter-spacing:8px;font-weight:700;text-transform:uppercase}
 
 /* ---------- القوائم ---------- */
-.topnav{position:sticky;top:56px;z-index:4;background:rgba(9,13,26,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;justify-content:center;gap:4px;padding:8px 10px;flex-wrap:wrap}
+.topnav{position:sticky;top:56px;z-index:4;background:#0a0f1f;border-bottom:1px solid var(--line);display:flex;justify-content:center;gap:4px;padding:8px 10px;flex-wrap:wrap}
 .topnav button{display:flex;align-items:center;gap:6px;background:transparent;border:1px solid transparent;color:var(--muted);padding:6px 13px;border-radius:22px;cursor:pointer;font-size:15px;transition:background .2s,color .2s,transform .15s}
 .topnav button:hover{color:var(--text);transform:translateY(-2px)}
 .topnav button.on{background:linear-gradient(110deg,rgba(108,182,255,.25),rgba(169,139,255,.25));color:#fff;border-color:var(--line);font-weight:700}
-.bd{background:var(--bad);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;min-width:18px;text-align:center;line-height:18px;display:inline-block;font-weight:700;animation:pulse 1.6s infinite}
-@keyframes pulse{50%{transform:scale(1.18)}}
+.bd{background:var(--bad);color:#fff;border-radius:10px;font-size:11px;padding:0 6px;min-width:18px;text-align:center;line-height:18px;display:inline-block;font-weight:700}
 .botnav{display:none;position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(14,20,38,.95);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
 .botnav button{flex:1;display:flex;flex-direction:column;align-items:center;background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;position:relative}
 .botnav .ic{font-size:21px;line-height:1.3;transition:transform .25s cubic-bezier(.2,1.8,.4,1)}
@@ -127,7 +123,7 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 @keyframes wave{10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-10deg)}50%{transform:rotate(0)}}
 .week{display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center}
 .ring{position:relative;width:150px;height:150px;flex:none}
-.ring svg{transform:rotate(-90deg);width:100%;height:100%;filter:drop-shadow(0 0 10px rgba(108,182,255,.5))}
+.ring svg{transform:rotate(-90deg);width:100%;height:100%}
 .ring circle{fill:none;stroke-width:11;stroke-linecap:round}
 .ring .bg{stroke:var(--panel2)}
 .ring .fg{stroke:url(#grad);transition:stroke-dashoffset 1s ease}
@@ -143,13 +139,11 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
 .days div{border:1px solid var(--line);border-radius:10px;padding:5px 0;font-size:12px;color:var(--muted)}
 .days div.past{background:rgba(79,209,161,.18);color:var(--good)}
-.days div.now{border-color:var(--accent);color:#fff;font-weight:700;animation:glow 1.8s ease-in-out infinite}
-@keyframes glow{50%{box-shadow:0 0 16px rgba(108,182,255,.75)}}
+.days div.now{border-color:var(--accent);color:#fff;font-weight:700}
 .bar{position:relative;height:22px;background:rgba(6,10,22,.75);border-radius:11px;overflow:hidden;margin:8px 0}
-.bar i{position:absolute;top:0;bottom:0;right:0;border-radius:11px;background:repeating-linear-gradient(45deg,rgba(255,255,255,.14) 0 9px,transparent 9px 18px),linear-gradient(270deg,var(--good),var(--accent));background-size:25.5px 100%,100% 100%;transition:width .8s cubic-bezier(.2,.8,.3,1);animation:stripes 1s linear infinite}
-@keyframes stripes{to{background-position:-25.5px 0,0 0}}
-.enter .bar i{animation:grow 1s cubic-bezier(.2,.8,.3,1),stripes 1s linear infinite}
-@keyframes grow{from{width:0}}
+.bar i{position:absolute;top:0;bottom:0;right:0;border-radius:11px;background:linear-gradient(270deg,var(--good),var(--accent))}
+.enter .bar i{transform-origin:right;animation:grow .7s ease-out}
+@keyframes grow{from{transform:scaleX(0)}}
 .bar b{position:relative;display:block;text-align:center;font-size:13px;line-height:22px;text-shadow:0 1px 3px #000}
 .big .bar{height:30px;border-radius:15px}.big .bar b{line-height:30px;font-size:15px}
 .invite{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
@@ -193,11 +187,24 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 }
 @media (max-width:560px){.choices{grid-template-columns:1fr}.choice{padding:20px 16px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---------- الأبطال والأعضاء ولوحة التحكم ---------- */
+.champs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.champ{background:var(--panel2);border:1px solid var(--gold);border-radius:16px;padding:12px 8px;text-align:center;animation:pop .45s both}
+.champ .cup{font-size:32px;line-height:1.3}
+.champ b{display:block;word-break:break-word}
+.member{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.member:last-child{border:none}
+.member .grow{flex:1;min-width:0}
+.member .rank{width:30px;text-align:center;font-weight:900;flex:none}
+.tabs2{display:flex;gap:6px;margin-bottom:14px}
+.tabs2 button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:12px;padding:9px;cursor:pointer;font-size:15px}
+.tabs2 button.on{background:var(--panel2);border-color:var(--accent);color:#fff;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{margin:0}
 </style>
 </head>
 <body>
-<div class="aurora"><i></i><i></i><i></i></div>
-<canvas id="stars"></canvas>
+<div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="toast"></div>
 
 <div class="wrapx">
@@ -246,671 +253,6 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 </div>
 <div id="modal"></div>
 
-<script>
-/* التخزين بالمتصفح (ما يطيح الموقع لو المتصفح مانعه) */
-var store = {
-  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
-};
-var token = store.get('token');
-var HOME = null, S = null, me = null;
-var teamId = +store.get('teamId') || 0;
-var tab = store.get('tab') || 'dash';
-var viewUser = null, taskFilter = 'all', moreOpen = false, lastView = '', lastMsg = 0, newEmoji = '🚀';
-var signImg = {}, editImg = {};
-
-function $(s) { return document.querySelector(s); }
-function byId(id) { return document.getElementById(id); }
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Riyadh' }); }
-function pct(list) { return list.length ? Math.round(list.reduce(function (a, t) { return a + t.percent; }, 0) / list.length) : 0; }
-function findUser(id) { return S.users.find(function (x) { return x.id === id; }); }
-function uname(id) { var u = findUser(id); return u ? u.name : 'عضو سابق'; }
-function rname(id) { var r = S.roles.find(function (x) { return x.id === id; }); return r ? r.name : 'بدون رول'; }
-function bar(p) { return '<div class="bar"><i style="width:' + p + '%"></i><b>' + p + '%</b></div>'; }
-function when(t) { return new Date(t).toLocaleString('ar-SA-u-ca-gregory', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }); }
-function val(id) { return byId(id).value; }
-function clear(ids) { ids.forEach(function (i) { if (byId(i)) byId(i).value = ''; }); }
-function maxId(list) { return list.reduce(function (a, x) { return x.id > a ? x.id : a; }, 0); }
-function seenKey(k) { return k + 'Seen_' + me.id + '_' + teamId; }
-function seen(k) { return +store.get(seenKey(k)) || 0; }
-
-function toast(msg, isBad) {
-  var d = document.createElement('div');
-  d.textContent = msg; if (isBad) d.className = 'bad';
-  byId('toast').appendChild(d);
-  setTimeout(function () { d.remove(); }, 3300);
-}
-function confetti() {
-  var colors = ['#6cb6ff', '#a98bff', '#4fd1a1', '#ffd166', '#ff7384'];
-  for (var i = 0; i < 90; i++) {
-    var c = document.createElement('i');
-    c.className = 'confetti';
-    c.style.cssText = 'left:' + Math.random() * 100 + 'vw;background:' + colors[i % 5] + ';--x:' + (Math.random() * 200 - 100) + 'px;animation-duration:' + (1.8 + Math.random() * 1.8) + 's;animation-delay:' + Math.random() * .5 + 's';
-    document.body.appendChild(c);
-    setTimeout(c.remove.bind(c), 4400);
-  }
-}
-
-function ownerTag(u) {
-  if (!u) return '';
-  if (u.primary) return '<span class="tag owner">👑 الأونر</span>';
-  if (u.isAdmin) return '<span class="tag owner">🤝 شريك الأونر</span>';
-  return '';
-}
-function img(u, kind) { return '/img/' + u.id + '/' + kind + '?v=' + (u.imgV || 0); }
-function av(u, s) {
-  var st = 'width:' + s + 'px;height:' + s + 'px;font-size:' + Math.round(s / 2.2) + 'px';
-  if (u && u.hasAvatar) return '<img class="av" style="' + st + '" src="' + img(u, 'avatar') + '" alt="">';
-  return '<span class="av" style="' + st + '">' + esc(((u && u.name) || '?').charAt(0)) + '</span>';
-}
-
-/* تصغير الصورة وقصّها قبل الرفع */
-function pickImg(file, w, h) {
-  return new Promise(function (res, rej) {
-    var fr = new FileReader();
-    fr.onload = function () {
-      var im = new Image();
-      im.onload = function () {
-        var c = document.createElement('canvas'); c.width = w; c.height = h;
-        var s = Math.max(w / im.width, h / im.height);
-        var dw = im.width * s, dh = im.height * s;
-        var x = c.getContext('2d');
-        x.fillStyle = '#161f30'; x.fillRect(0, 0, w, h);
-        x.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        res(c.toDataURL('image/jpeg', 0.82));
-      };
-      im.onerror = rej;
-      im.src = fr.result;
-    };
-    fr.onerror = rej;
-    fr.readAsDataURL(file);
-  });
-}
-async function pick(target, kind, input, previewId) {
-  var f = input.files[0]; if (!f) return;
-  var d = kind === 'avatar' ? [256, 256] : [900, 300];
-  try { target[kind] = await pickImg(f, d[0], d[1]); }
-  catch (e) { toast('ما قدرت أفتح الصورة، جرب صورة ثانية', true); return; }
-  if (byId(previewId)) byId(previewId).style.backgroundImage = 'url(' + target[kind] + ')';
-}
-
-/* ---------- الاتصال بالسيرفر ---------- */
-async function api(url, method, body) {
-  var r, sent = token;
-  try {
-    r = await fetch('/api' + url, {
-      method: method || 'GET',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sent },
-      body: body ? JSON.stringify(body) : undefined
-    });
-  } catch (e) { toast('ما فيه اتصال بالسيرفر', true); throw e; }
-  var d = await r.json().catch(function () { return {}; });
-  if (r.status === 401 && url !== '/login' && url !== '/signup') { if (sent === token) logout(); throw new Error('401'); }
-  if (!r.ok) {
-    var err = new Error(d.error || 'صار خطأ'); err.status = r.status;
-    if (url !== '/login' && url !== '/signup' && r.status !== 403) toast(err.message, true);
-    throw err;
-  }
-  return d;
-}
-/* طلب يخص الفريق المفتوح، وبعده تحديث */
-async function act(path, method, body) {
-  var d = await api('/t/' + teamId + '/' + path, method, body);
-  await load();
-  return d;
-}
-
-async function loadHome() {
-  var asked = token;
-  var d = await api('/me');
-  if (asked !== token || teamId) return;
-  HOME = d; me = d.me; render();
-}
-async function load() {
-  if (!teamId) return loadHome();
-  var id = teamId;
-  try {
-    var d = await api('/t/' + id + '/state');
-    if (id !== teamId) return;
-    S = d; me = d.me; render();
-  } catch (e) { if (e.status === 403) leftTeam(); else throw e; }
-}
-var polling = false;
-async function poll() {
-  if (!token || !teamId || !S || polling || document.hidden) return;
-  var id = teamId;
-  polling = true;
-  try {
-    var d = await api('/t/' + id + '/state?rev=' + encodeURIComponent(S.rev));
-    if (!d.same && id === teamId && S) {
-      var el = document.activeElement;
-      /* ما نعيد الرسم وأنت ساحب الشريط */
-      if (!(el && el.type === 'range' && el.matches(':active'))) { S = d; me = d.me; render(); }
-    }
-  } catch (e) { if (e.status === 403) leftTeam(); }
-  polling = false;
-}
-setInterval(poll, 3000);
-function leftTeam() { if (!teamId) return; goHome(); toast('ما عدت بهذا الفريق', true); }
-
-/* ---------- الدخول ---------- */
-function showAuth(which) {
-  byId('appBox').style.display = 'none';
-  byId('modal').innerHTML = '';
-  byId('loginBox').style.display = which === 'login' ? 'block' : 'none';
-  byId('signupBox').style.display = which === 'signup' ? 'block' : 'none';
-  if (which === 'login' && !val('lu')) byId('lu').value = store.get('lastUser') || '';
-}
-function fail(id, msg) {
-  var e = byId(id); e.textContent = msg;
-  var box = e.closest('.card');
-  box.style.animation = 'none'; box.classList.remove('shake'); void box.offsetWidth;
-  box.style.animation = ''; box.classList.add('shake');
-}
-async function doLogin(ev) {
-  ev.preventDefault();
-  try {
-    var d = await api('/login', 'POST', { username: val('lu'), password: val('lp') });
-    store.set('lastUser', val('lu').trim().toLowerCase());
-    clear(['lp']); byId('lerr').textContent = '';
-    enter(d.token);
-  } catch (e) { fail('lerr', e.message); }
-}
-async function doSignup(ev) {
-  ev.preventDefault();
-  var btn = ev.target.querySelector('button'); btn.disabled = true;
-  try {
-    var d = await api('/signup', 'POST', {
-      name: val('su_name'), username: val('su_user'), password: val('su_pass'), bio: val('su_bio'),
-      avatar: signImg.avatar, banner: signImg.banner
-    });
-    store.set('lastUser', val('su_user').trim().toLowerCase());
-    clear(['su_name', 'su_user', 'su_pass', 'su_bio']); byId('serr').textContent = '';
-    signImg = {}; byId('sp_avatar').style.backgroundImage = ''; byId('sp_banner').style.backgroundImage = '';
-    enter(d.token); confetti(); toast('تم حفظ حسابك ✅');
-  } catch (e) { fail('serr', e.message); }
-  btn.disabled = false;
-}
-function enter(t) { token = t; store.set('token', t); goHome(); }
-function logout() {
-  store.del('token'); store.del('teamId');
-  token = null; S = HOME = me = null; teamId = 0; moreOpen = false; editImg = {}; lastView = '';
-  byId('view').innerHTML = ''; byId('sheet').innerHTML = '';
-  showAuth('login');
-}
-
-/* ---------- الفرق ---------- */
-function goHome() {
-  teamId = 0; S = null; moreOpen = false; viewUser = null; editImg = {}; lastView = '';
-  store.del('teamId');
-  byId('view').innerHTML = '';
-  loadHome().catch(function () {});
-}
-function openTeam(id) {
-  teamId = id; S = null; tab = 'dash'; viewUser = null; taskFilter = 'all'; lastView = ''; lastMsg = 0; editImg = {};
-  store.set('teamId', id); store.set('tab', tab);
-  byId('view').innerHTML = '';
-  window.scrollTo(0, 0);
-  return load().catch(function () {});
-}
-function modal(html) {
-  byId('modal').innerHTML = '<div class="modal" onmousedown="if(event.target===this)closeModal()"><div class="box">' + html + '</div></div>';
-}
-function closeModal() { byId('modal').innerHTML = ''; }
-
-function emojiPicker(current, fn) {
-  return '<div class="emojis">' + HOME_EMOJIS.map(function (e) {
-    return '<button type="button" class="' + (e === current ? 'on' : '') + '" onclick="' + fn + '(\'' + e + '\',this)">' + e + '</button>';
-  }).join('') + '</div>';
-}
-var HOME_EMOJIS = ['🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
-function chooseEmoji(e, btn) {
-  newEmoji = e;
-  btn.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); });
-  btn.classList.add('on');
-}
-function showCreate() {
-  newEmoji = '🚀';
-  modal('<div class="bigicon"><span>🚀</span></div><h3 style="text-align:center">إنشاء فريق</h3>' +
-    '<p class="muted" style="margin-bottom:10px;text-align:center">أول ما تنشئه يبدأ أسبوع الفريق (7 أيام).</p>' +
-    '<form onsubmit="createTeam(event)"><input id="tm_name" placeholder="اسم الفريق" maxlength="40" autofocus>' +
-    '<label class="fl">شعار الفريق</label>' + emojiPicker(newEmoji, 'chooseEmoji') +
-    '<div class="err" id="terr"></div><button class="b w">أنشئ وابدأ الأسبوع</button></form>' +
-    '<button class="sm" style="margin-top:10px" onclick="closeModal()">إلغاء</button>');
-}
-async function createTeam(ev) {
-  ev.preventDefault();
-  if (val('tm_name').trim().length < 2) { byId('terr').textContent = 'اكتب اسم الفريق (حرفين على الأقل)'; return; }
-  var btn = ev.target.querySelector('button.b'); btn.disabled = true;
-  try {
-    var d = await api('/teams', 'POST', { name: val('tm_name'), emoji: newEmoji });
-    closeModal();
-    await openTeam(d.id);
-    confetti(); showInvite();
-  } catch (e) { btn.disabled = false; }
-}
-function showJoin() {
-  modal('<div class="bigicon"><span>🔑</span></div><h3 style="text-align:center">دخول فريق</h3>' +
-    '<p class="muted" style="margin-bottom:10px;text-align:center">اكتب الرمز اللي عطاك إياه صاحب الفريق.</p>' +
-    '<form onsubmit="joinTeam(event)"><input id="jn_code" maxlength="6" autocomplete="off" autocapitalize="characters" autofocus>' +
-    '<button class="b w">ادخل الفريق</button></form>' +
-    '<button class="sm" style="margin-top:10px" onclick="closeModal()">إلغاء</button>');
-}
-async function joinTeam(ev) {
-  ev.preventDefault();
-  try {
-    var d = await api('/teams/join', 'POST', { code: val('jn_code').trim() });
-    closeModal();
-    await openTeam(d.id);
-    confetti(); toast('حياك في الفريق 👋');
-  } catch (e) {}
-}
-function showInvite() {
-  if (!S) return;
-  modal('<h3 style="text-align:center">ادعُ فريقك 🎉</h3><p class="muted" style="text-align:center">عطهم هذا الرمز، ويحطونه في «دخول فريق».</p>' +
-    '<div class="code">' + esc(S.team.code) + '</div>' +
-    '<button class="b w" onclick="copyCode()">انسخ الرمز</button>' +
-    '<button class="sm" style="margin-top:10px" onclick="closeModal()">تمام</button>');
-}
-function copyCode() {
-  var c = S.team.code;
-  if (navigator.clipboard) navigator.clipboard.writeText(c).then(function () { toast('تم نسخ الرمز'); }, function () { toast('الرمز: ' + c); });
-  else toast('الرمز: ' + c);
-}
-
-/* ---------- المكونات ---------- */
-function newsItem(n) { return '<div class="news">' + esc(n.text) + ' <span class="muted">· ' + when(n.t) + '</span></div>'; }
-function taskCard(t) {
-  var can = t.assignee === me.id || me.isAdmin;
-  return '<div class="card task ' + (t.percent === 100 ? 'done' : '') + '">' +
-    '<div class="row"><b>' + esc(t.title) + (t.tpl ? ' <span class="tag">🔁 يومي</span>' : '') + '</b><span class="tag">' + esc(uname(t.assignee)) + ' · ' + t.date + '</span></div>' +
-    (t.desc ? '<p class="muted">' + esc(t.desc) + '</p>' : '') +
-    bar(t.percent) +
-    '<p class="muted">' + (t.percent === 100 ? '✅ منجزة' : 'المتبقي: <b>' + (100 - t.percent) + '%</b>') + '</p>' +
-    (can ? '<input type="range" id="rg_' + t.id + '" min="0" max="100" step="5" value="' + t.percent + '" onchange="setPct(' + t.id + ',this.value)" aria-label="نسبة الإنجاز">' : '') +
-    (me.isAdmin ? '<button class="sm danger" onclick="delTask(' + t.id + ')">حذف المهمة</button>' : '') +
-    '</div>';
-}
-function weekCard() {
-  return '<div class="card"><h3>⏳ أسبوع الفريق</h3><div class="week">' +
-    '<div class="ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="grad"><stop offset="0" stop-color="#6cb6ff"/><stop offset="1" stop-color="#a98bff"/></linearGradient></defs>' +
-    '<circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="ringfg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>' +
-    '<div><b id="daynum"></b><span class="muted" id="daylbl"></span></div></div>' +
-    '<div class="wk"><div id="cd" class="cd"></div><div class="days" id="days"></div></div></div>' +
-    '<div id="weekEnd"></div></div>';
-}
-function profileForm(u) {
-  return '<div class="card"><h3>✏️ تعديل ملفي</h3>' +
-    '<div class="prev-ban" id="prev_banner" style="' + (editImg.banner ? 'background-image:url(' + editImg.banner + ')' : u.hasBanner ? 'background-image:url(' + img(u, 'banner') + ')' : '') + '"></div>' +
-    '<div class="prev-av" id="prev_avatar" style="' + (editImg.avatar ? 'background-image:url(' + editImg.avatar + ')' : u.hasAvatar ? 'background-image:url(' + img(u, 'avatar') + ')' : '') + '"></div>' +
-    '<label class="fl">البانر</label><input type="file" accept="image/*" onchange="pick(editImg,\'banner\',this,\'prev_banner\')">' +
-    '<label class="fl">الصورة الشخصية</label><input type="file" accept="image/*" onchange="pick(editImg,\'avatar\',this,\'prev_avatar\')">' +
-    '<input id="pf_name" value="' + esc(u.name) + '" placeholder="الاسم الظاهر" maxlength="40">' +
-    '<textarea id="pf_bio" placeholder="البايو" maxlength="300">' + esc(u.bio || '') + '</textarea>' +
-    '<button class="b" onclick="saveProfile()">حفظ</button></div>' +
-    '<div class="card"><h3>🔑 تغيير الباسورد</h3>' +
-    '<input id="pw_old" type="password" placeholder="الباسورد الحالي">' +
-    '<input id="pw_new" type="password" placeholder="الباسورد الجديد">' +
-    '<button class="b" onclick="changePass()">غيّر</button></div>';
-}
-
-function homeView() {
-  var teams = HOME.teams;
-  return '<div class="welcome"><div class="rocket">🚀</div><h2>هلا ' + esc(me.name) + '، وش ناوي تسوي؟</h2>' +
-    '<p class="muted">أنشئ فريقك أو ادخل فريق موجود</p></div>' +
-    '<div class="choices">' +
-    '<button class="choice" onclick="showCreate()"><span class="ic">✨</span><b>إنشاء فريق</b><span class="muted">سوّ فريقك ويبدأ أسبوعكم على طول</span></button>' +
-    '<button class="choice" onclick="showJoin()"><span class="ic">🤝</span><b>دخول فريق</b><span class="muted">عندك رمز؟ ادخل مع ربعك</span></button></div>' +
-    (teams.length ? '<div><h3>فرقي</h3><div class="teams">' + teams.map(function (t) {
-      var left = Math.ceil((t.weekEnd - Date.now()) / 864e5);
-      return '<button class="team" onclick="openTeam(' + t.id + ')"><span class="em">' + t.emoji + '</span><span class="grow"><b>' + esc(t.name) + (t.owner ? ' 👑' : '') + '</b>' +
-        '<span class="muted">' + t.count + ' أعضاء · ' + (left > 0 ? 'باقي ' + left + ' يوم' : 'خلص الأسبوع') + '</span></span><span>‹</span></button>';
-    }).join('') + '</div></div>' : '');
-}
-
-var VIEWS = {
-  dash: function () {
-    var p = pct(S.tasks), td = today();
-    var mine = S.tasks.filter(function (t) { return t.assignee === me.id && t.date === td; });
-    var done = S.tasks.filter(function (t) { return t.percent === 100; }).length;
-    var board = S.users.map(function (u) {
-      var ts = S.tasks.filter(function (t) { return t.assignee === u.id && t.date === td; });
-      return { u: u, n: ts.length, p: pct(ts) };
-    }).sort(function (a, b) { return b.p - a.p; });
-    var medals = ['🥇', '🥈', '🥉'];
-
-    return '<div class="card hero">' + av(me, 58) +
-      '<div><h2>أهلًا ' + esc(me.name) + ' <span class="wave">👋</span></h2><span class="tag">' + esc(rname(me.roleId)) + '</span> ' + ownerTag(me) + '</div></div>' +
-      weekCard() +
-      '<div class="card invite"><span>🔑 رمز الدعوة: <code>' + esc(S.team.code) + '</code></span><button class="sm" onclick="copyCode()">نسخ</button></div>' +
-      '<div class="card big"><h3>📊 تقدم الفريق كله</h3>' + bar(p) +
-      '<p class="muted">المتبقي: <b>' + (100 - p) + '%</b> · خلصت ' + done + ' من ' + S.tasks.length + ' مهمة</p></div>' +
-      '<div class="card"><h3>🎯 تارقتك اليوم</h3>' +
-      (mine.length ? '<div class="big">' + bar(pct(mine)) + '</div>' + mine.map(taskCard).join('') :
-        '<p class="muted">ما عندك مهام اليوم. ' + (me.isAdmin ? 'ضيفها من صفحة التارقت.' : 'الأونر يضيفها من صفحة التارقت.') + '</p>') + '</div>' +
-      '<div class="card"><h3>🏁 سباق اليوم</h3>' +
-      board.map(function (x, i) {
-        return '<div class="news click" onclick="openProfile(' + x.u.id + ')"><div class="row"><span>' + (x.n && x.p && medals[i] ? medals[i] + ' ' : '') + av(x.u, 28) + ' ' + esc(x.u.name) + (x.u.primary ? ' 👑' : '') + '</span>' +
-          '<span class="muted">' + (x.n ? x.n + ' مهمة' : 'ما عنده مهام') + '</span></div>' + (x.n ? bar(x.p) : '') + '</div>';
-      }).join('') + '</div>' +
-      '<div class="card"><h3>📰 آخر الأخبار</h3>' + (S.news.slice(-5).reverse().map(newsItem).join('') || '<p class="muted">ما فيه أخبار للحين.</p>') + '</div>';
-  },
-
-  tasks: function () {
-    var filters = { all: function () { return true; }, mine: function (t) { return t.assignee === me.id; }, today: function (t) { return t.date === today(); } };
-    var list = S.tasks.filter(filters[taskFilter]).sort(function (a, b) { return b.date.localeCompare(a.date); });
-    var form = me.isAdmin ?
-      '<div class="card"><h3>➕ مهمة جديدة</h3><input id="nt_title" placeholder="عنوان المهمة"><textarea id="nt_desc" placeholder="تفاصيل (اختياري)"></textarea>' +
-      '<input id="nt_date" type="date" value="' + today() + '"><select id="nt_as"><option value="all">الكل (كل واحد ياخذ نسخة)</option>' +
-      S.users.map(function (u) { return '<option value="' + u.id + '">' + esc(u.name) + '</option>'; }).join('') + '</select>' +
-      '<button class="b" onclick="addTask()">أضف المهمة</button></div>' +
-      '<div class="card"><h3>🔁 تارقت يومي</h3><p class="muted" style="margin-bottom:8px">ينزل تلقائيًا لكل عضو كل يوم، حتى الأعضاء الجدد.</p>' +
-      '<input id="dl_title" placeholder="عنوان التارقت اليومي"><textarea id="dl_desc" placeholder="تفاصيل (اختياري)"></textarea>' +
-      '<button class="b" onclick="addDaily()">أضف تارقت يومي</button>' +
-      S.daily.map(function (d) {
-        return '<div class="news"><div class="row"><span>🔁 <b>' + esc(d.title) + '</b>' + (d.desc ? ' <span class="muted">· ' + esc(d.desc) + '</span>' : '') + '</span>' +
-          '<button class="sm danger" onclick="delDaily(' + d.id + ')">إيقاف</button></div></div>';
-      }).join('') + '</div>' : '';
-    var fb = [['all', 'الكل'], ['mine', 'مهامي'], ['today', 'اليوم']].map(function (x) {
-      return '<button class="sm ' + (taskFilter === x[0] ? 'on' : '') + '" onclick="setFilter(\'' + x[0] + '\')">' + x[1] + '</button>';
-    }).join('');
-    return form + '<div class="card"><div>' + fb + '</div></div>' + (list.map(taskCard).join('') || '<p class="muted">ما فيه مهام.</p>');
-  },
-
-  ideas: function () {
-    var label = { pending: ['⏳ قيد التصويت', 'st-pending'], ready: ['🟢 جاهزة للتطبيق', 'st-ready'], trash: ['🗑️ قمامة', 'st-trash'] };
-    return '<div class="card"><h3>💡 اكتب فكرتك</h3><textarea id="idea_text" placeholder="وش فكرتك؟"></textarea><button class="b" onclick="addIdea()">أرسل الفكرة</button></div>' +
-      (S.ideas.slice().reverse().map(function (i) {
-        return '<div class="card"><div class="row"><span class="' + label[i.status][1] + '">' + label[i.status][0] + '</span><span class="muted">' + esc(uname(i.by)) + ' · ' + when(i.t) + '</span></div>' +
-          '<p style="margin:8px 0;word-break:break-word">' + esc(i.text) + '</p>' +
-          '<button class="sm ' + (i.up.indexOf(me.id) >= 0 ? 'on' : '') + '" onclick="vote(' + i.id + ',1)">👍 ' + i.up.length + '</button>' +
-          '<button class="sm ' + (i.down.indexOf(me.id) >= 0 ? 'on' : '') + '" onclick="vote(' + i.id + ',-1)">👎 ' + i.down.length + '</button>' +
-          (me.isAdmin ? '<button class="sm" onclick="decide(' + i.id + ',\'ready\')">جاهزة</button><button class="sm" onclick="decide(' + i.id + ',\'trash\')">قمامة</button>' +
-            '<button class="sm" onclick="decide(' + i.id + ',\'pending\')">رجّعها للتصويت</button><button class="sm danger" onclick="delIdea(' + i.id + ')">حذف</button>' : '') + '</div>';
-      }).join('') || '<p class="muted">ما فيه أفكار للحين، كن أول واحد.</p>');
-  },
-
-  chat: function () {
-    return '<div class="card"><h3>🆘 شات المساعدة</h3><p class="muted" style="margin-bottom:8px">اكتب سؤالك والفريق يرد عليك.</p><div class="msgs" id="msgs">' +
-      (S.chat.map(function (m) {
-        return '<div class="msg ' + (m.userId === me.id ? 'me ' : '') + (lastMsg && m.id > lastMsg ? 'fresh' : '') + '">' + av(findUser(m.userId), 30) +
-          '<div class="mb"><small>' + esc(uname(m.userId)) + ' · ' + when(m.t) + '</small>' + esc(m.text) + '</div></div>';
-      }).join('') || '<p class="muted">ما فيه رسائل.</p>') + '</div>' +
-      '<input id="chat_text" placeholder="اكتب رسالتك..." maxlength="500" onkeydown="if(event.key===\'Enter\')sendChat()"><button class="b" onclick="sendChat()">إرسال</button></div>';
-  },
-
-  news: function () {
-    return '<div class="card"><h3>📰 الأخبار</h3>' + (S.news.slice().reverse().map(newsItem).join('') || '<p class="muted">ما فيه أخبار للحين.</p>') + '</div>';
-  },
-
-  profile: function () {
-    var u = findUser(viewUser || me.id) || me;
-    var ts = S.tasks.filter(function (t) { return t.assignee === u.id; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
-    var log = S.news.filter(function (n) { return n.text.indexOf(' ' + u.name + ' ') >= 0 && /أنجز|تقدم/.test(n.text); }).slice().reverse();
-    return '<div class="card"><select id="pu" onchange="setViewUser(this.value)" style="margin:0">' +
-      S.users.map(function (x) { return '<option value="' + x.id + '"' + (x.id === u.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="card"><div class="ban"' + (u.hasBanner ? ' style="background-image:url(' + img(u, 'banner') + ')"' : '') + '></div><div class="pav">' + av(u, 88) + '</div>' +
-      '<h3 style="margin-top:6px">' + esc(u.name) + ' <span class="tag">' + esc(rname(u.roleId)) + '</span> ' + ownerTag(u) + '</h3>' +
-      '<p class="muted">@' + esc(u.username) + '</p>' + (u.bio ? '<p class="bio">' + esc(u.bio) + '</p>' : '') + '</div>' +
-      '<div class="card"><div class="stats"><div><b>' + ts.length + '</b><span class="muted">مهمة</span></div><div><b>' + ts.filter(function (t) { return t.percent === 100; }).length +
-      '</b><span class="muted">منجزة</span></div><div><b>' + pct(ts) + '%</b><span class="muted">المتوسط</span></div></div>' + bar(pct(ts)) + '</div>' +
-      (u.id === me.id ? profileForm(u) : '') +
-      '<div class="card"><h3>ملف الإنجاز</h3>' + (ts.map(function (t) { return '<div class="news"><div class="row"><span>' + esc(t.title) + (t.tpl ? ' 🔁' : '') + '</span><span class="tag">' + t.date + '</span></div>' + bar(t.percent) + '</div>'; }).join('') || '<p class="muted">ما فيه مهام.</p>') + '</div>' +
-      '<div class="card"><h3>سجل التقدم</h3>' + (log.map(newsItem).join('') || '<p class="muted">ما فيه شي للحين.</p>') + '</div>' +
-      (u.id === me.id && !me.primary ? '<div class="card"><button class="sm danger" onclick="leaveTeam()">🚪 مغادرة الفريق</button></div>' : '');
-  },
-
-  roles: function () {
-    return (me.isAdmin ? '<div class="card"><h3>➕ رول جديد</h3><input id="r_name" placeholder="اسم الرول (مثال: مبرمج، مصمم)"><textarea id="r_duties" placeholder="المسؤوليات"></textarea>' +
-      '<textarea id="r_tasks" placeholder="المهام"></textarea><button class="b" onclick="addRole()">أضف الرول</button></div>' : '') +
-      (S.roles.map(function (r) {
-        var members = S.users.filter(function (u) { return u.roleId === r.id; }).map(function (u) { return esc(u.name); }).join('، ') || 'ما فيه أعضاء';
-        return '<div class="card"><div class="row"><h3>' + esc(r.name) + '</h3><span class="muted">' + members + '</span></div>' +
-          '<p><b>المسؤوليات:</b> ' + (esc(r.duties) || '—') + '</p><p><b>المهام:</b> ' + (esc(r.tasks) || '—') + '</p>' +
-          (me.isAdmin ? '<button class="sm" onclick="editRole(' + r.id + ')">تعديل</button><button class="sm danger" onclick="delRole(' + r.id + ')">حذف</button>' : '') + '</div>';
-      }).join('') || '<p class="muted">ما فيه رولات للحين.</p>');
-  },
-
-  admin: function () {
-    var end = new Date(S.team.weekEnd - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-    return '<div class="card"><h3>🏷️ الفريق</h3><input id="tn" value="' + esc(S.team.name) + '" maxlength="40">' + emojiPicker(S.team.emoji, 'setEmoji') +
-      '<button class="b" onclick="saveTeam()">حفظ</button></div>' +
-      '<div class="card"><h3>⏳ الأسبوع</h3><label class="fl">نهاية الأسبوع</label><input id="ld" type="datetime-local" value="' + end + '">' +
-      '<button class="b" onclick="saveWeek()">حفظ الموعد</button> <button class="sm gold" onclick="newWeek()">🚀 ابدأ أسبوع جديد</button></div>' +
-      '<div class="card"><h3>🔑 رمز الدعوة</h3><div class="code">' + esc(S.team.code) + '</div>' +
-      '<button class="sm" onclick="copyCode()">نسخ</button><button class="sm" onclick="newCode()">غيّر الرمز</button></div>' +
-      '<div class="card"><h3>👥 الأعضاء</h3>' +
-      S.users.map(function (u) {
-        var opts = '<option value="">بدون رول</option>' + S.roles.map(function (r) { return '<option value="' + r.id + '"' + (u.roleId === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('');
-        var canDel = u.id !== me.id && !u.primary && (!u.isAdmin || me.primary);
-        return '<div class="news"><div class="row"><span>' + av(u, 30) + ' <b>' + esc(u.name) + '</b> <span class="muted">@' + esc(u.username) + '</span> ' + ownerTag(u) + '</span>' +
-          '<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select style="width:auto;margin:0" onchange="setUserRole(' + u.id + ',this.value)">' + opts + '</select>' +
-          (me.primary && !u.primary ? '<button class="sm gold" onclick="setOwner(' + u.id + ',' + !u.isAdmin + ')">' + (u.isAdmin ? 'سحب شريك الأونر' : '🤝 اجعله شريك أونر') + '</button>' : '') +
-          (canDel ? '<button class="sm danger" onclick="delUser(' + u.id + ')">طرد</button>' : '') + '</span></div></div>';
-      }).join('') + '</div>' +
-      (me.primary ? '<div class="card"><h3>⚠️ حذف الفريق</h3><button class="sm danger" onclick="delTeam()">احذف الفريق نهائيًا</button></div>' : '');
-  }
-};
-
-var TABS = [['dash', '📊', 'لوحة الفريق'], ['tasks', '🎯', 'التارقت'], ['ideas', '💡', 'الأفكار'], ['chat', '🆘', 'المساعدة'],
-  ['news', '📰', 'الأخبار'], ['profile', '👤', 'ملف الإنجاز'], ['roles', '🧩', 'الرولات']];
-var MAIN = ['dash', 'tasks', 'ideas', 'chat'];
-
-function badges() {
-  return {
-    chat: S.chat.filter(function (m) { return m.id > seen('chat') && m.userId !== me.id; }).length,
-    news: S.news.filter(function (n) { return n.id > seen('news'); }).length,
-    ideas: S.ideas.filter(function (i) { return i.status === 'pending' && i.by !== me.id && i.up.indexOf(me.id) < 0 && i.down.indexOf(me.id) < 0; }).length
-  };
-}
-function bd(n) { return n ? '<span class="bd">' + (n > 99 ? '99+' : n) + '</span>' : ''; }
-function renderNav() {
-  if (!S) { byId('nav').innerHTML = ''; byId('nav').style.display = 'none'; byId('bnav').innerHTML = ''; byId('bnav').classList.remove('show'); byId('sheet').innerHTML = ''; return; }
-  byId('nav').style.display = ''; byId('bnav').classList.add('show');
-  var tabs = me.isAdmin ? TABS.concat([['admin', '⚙️', 'الإدارة']]) : TABS;
-  var b = badges();
-  function btn(t, icClass) {
-    return '<button class="' + (tab === t[0] ? 'on' : '') + '" onclick="setTab(\'' + t[0] + '\')"><span class="' + icClass + '">' + t[1] + '</span>' + t[2] + bd(b[t[0]]) + '</button>';
-  }
-  byId('nav').innerHTML = tabs.map(function (t) { return btn(t, ''); }).join('');
-  var main = tabs.filter(function (t) { return MAIN.indexOf(t[0]) >= 0; });
-  var rest = tabs.filter(function (t) { return MAIN.indexOf(t[0]) < 0; });
-  var restBadge = rest.reduce(function (a, t) { return a + (b[t[0]] || 0); }, 0);
-  var inRest = rest.some(function (t) { return t[0] === tab; });
-  byId('bnav').innerHTML = main.map(function (t) { return btn(t, 'ic'); }).join('') +
-    '<button class="' + (inRest || moreOpen ? 'on' : '') + '" onclick="toggleMore()"><span class="ic">☰</span>المزيد' + bd(restBadge) + '</button>';
-  byId('sheet').innerHTML = moreOpen ? '<div class="sheet" onclick="toggleMore()"><div class="sp" onclick="event.stopPropagation()"><h3>القائمة</h3><div class="g">' +
-    rest.map(function (t) { return btn(t, ''); }).join('') + '</div></div></div>' : '';
-}
-
-function render() {
-  if (!me || (teamId && !S) || (!teamId && !HOME)) return;
-  byId('loginBox').style.display = 'none';
-  byId('signupBox').style.display = 'none';
-  byId('appBox').style.display = 'block';
-
-  if (S) {
-    if ((tab === 'admin' && !me.isAdmin) || !VIEWS[tab]) tab = 'dash';
-    ['chat', 'news'].forEach(function (k) {
-      if (store.get(seenKey(k)) === null || tab === k) store.set(seenKey(k), maxId(S[k]));
-    });
-  }
-  byId('head').innerHTML = S ?
-    '<button class="sm" onclick="goHome()">→ فرقي</button><h1><span class="logo">' + S.team.emoji + '</span> ' + esc(S.team.name) + '</h1>' +
-    '<span class="sp1"></span>' + av(me, 30) + '<button class="sm" onclick="logout()">خروج</button>' :
-    '<h1><span class="logo">🛠️</span> موقع الفريق</h1><span class="sp1"></span><button class="sm" onclick="showMe()">' + esc(me.name) + ' ⚙️</button><button class="sm" onclick="logout()">خروج</button>';
-
-  /* نحفظ اللي كتبه المستخدم قبل إعادة الرسم */
-  var view = byId('view'), key = S ? teamId + '/' + tab + '/' + (viewUser || '') : 'home';
-  var fresh = key !== lastView;
-  var keep = {}, active = document.activeElement, focus = active && view.contains(active) && active.id;
-  if (!fresh) view.querySelectorAll('input[id],textarea[id],select[id]').forEach(function (e) {
-    var changed = e.tagName === 'SELECT' || e.value !== e.defaultValue;
-    if (e.type !== 'range' && e.type !== 'file' && e.id !== 'pu' && changed) keep[e.id] = e.value;
-  });
-  var old = byId('msgs'), stick = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 60, pos = old ? old.scrollTop : 0;
-
-  renderNav();
-  view.className = fresh ? 'enter' : '';
-  view.innerHTML = S ? VIEWS[tab]() : homeView();
-  lastView = key;
-
-  Object.keys(keep).forEach(function (k) { if (byId(k)) byId(k).value = keep[k]; });
-  if (focus && byId(focus)) byId(focus).focus({ preventScroll: true });
-  var m = byId('msgs');
-  if (m) m.scrollTop = fresh || stick ? m.scrollHeight : pos;
-  if (S && tab === 'chat') lastMsg = maxId(S.chat);
-  tick();
-}
-function leaveTeam() {
-  if (confirm('تغادر الفريق؟ مهامك فيه تنحذف.')) quiet(api('/t/' + teamId + '/leave', 'POST', {}).then(goHome));
-}
-
-/* العد التنازلي */
-function tick() {
-  var el = byId('cd'); if (!el || !S) return;
-  var now = Date.now(), t = S.team, left = t.weekEnd - now, total = t.weekEnd - t.weekStart;
-  var done = Math.min(1, Math.max(0, (now - t.weekStart) / total));
-  var days = Math.max(1, Math.ceil(total / 864e5)), day = Math.min(days, Math.floor((now - t.weekStart) / 864e5) + 1);
-  byId('ringfg').style.strokeDashoffset = 326.7 * (1 - done);
-  byId('daynum').textContent = left > 0 ? day : '🏆';
-  byId('daylbl').textContent = left > 0 ? 'اليوم من ' + days : 'خلص الأسبوع';
-  var s = Math.max(0, Math.floor(left / 1000));
-  var parts = [['يوم', Math.floor(s / 86400)], ['ساعة', Math.floor(s % 86400 / 3600)], ['دقيقة', Math.floor(s % 3600 / 60)], ['ثانية', s % 60]];
-  if (!el.children.length) el.innerHTML = parts.map(function (x) { return '<div><b></b><span>' + x[0] + '</span></div>'; }).join('');
-  parts.forEach(function (x, i) {
-    var b = el.children[i].firstChild;
-    if (b.textContent !== String(x[1])) {
-      b.textContent = x[1];
-      b.classList.remove('flip'); void b.offsetWidth; b.classList.add('flip');
-    }
-  });
-  var cells = '';
-  for (var i = 1; i <= Math.min(days, 7); i++) cells += '<div class="' + (left <= 0 || i < day ? 'past' : i === day ? 'now' : '') + '">' + (left <= 0 || i < day ? '✓' : i) + '</div>';
-  if (byId('days').innerHTML !== cells) byId('days').innerHTML = cells;
-}
-setInterval(tick, 1000);
-
-/* ---------- الأفعال ---------- */
-function setTab(k) { tab = k; moreOpen = false; if (k !== 'profile') viewUser = null; store.set('tab', k); render(); window.scrollTo(0, 0); }
-function toggleMore() { moreOpen = !moreOpen; renderNav(); }
-function openProfile(id) { viewUser = id; setTab('profile'); }
-function setFilter(k) { taskFilter = k; render(); }
-function setViewUser(v) { viewUser = +v; editImg = {}; render(); }
-function quiet(p) { return p.catch(function () {}); }
-
-async function setPct(id, v) {
-  var k = S.tasks.find(function (x) { return x.id === id; });
-  var before = k ? k.percent : 0;
-  if (document.activeElement) document.activeElement.blur();
-  try { await act('tasks/' + id, 'PATCH', { percent: +v }); if (+v === 100 && before < 100) { confetti(); toast('كفو! خلصت المهمة 🎉'); } }
-  catch (e) {}
-}
-function delTask(id) { if (confirm('تحذف المهمة؟')) quiet(act('tasks/' + id, 'DELETE')); }
-/* يرسل النموذج، ويفضي الحقول لو نجح */
-async function submit(path, body, fields, msg) {
-  try {
-    await api('/t/' + teamId + '/' + path, 'POST', body);
-    clear(fields); toast(msg);
-    await load();
-  } catch (e) {}
-}
-function addTask() { submit('tasks', { title: val('nt_title'), desc: val('nt_desc'), date: val('nt_date'), assignee: val('nt_as') }, ['nt_title', 'nt_desc'], 'انضافت المهمة ✅'); }
-function addDaily() { submit('daily', { title: val('dl_title'), desc: val('dl_desc') }, ['dl_title', 'dl_desc'], 'انضاف التارقت اليومي 🔁'); }
-function addIdea() { submit('ideas', { text: val('idea_text') }, ['idea_text'], 'وصلت فكرتك 💡'); }
-function addRole() { submit('roles', { name: val('r_name'), duties: val('r_duties'), tasks: val('r_tasks') }, ['r_name', 'r_duties', 'r_tasks'], 'انضاف الرول 🧩'); }
-function delDaily(id) { if (confirm('توقف هذا التارقت اليومي؟ (مهام اليوم تبقى)')) quiet(act('daily/' + id, 'DELETE')); }
-function vote(id, v) { quiet(act('ideas/' + id + '/vote', 'POST', { v: v })); }
-function decide(id, status) { quiet(act('ideas/' + id + '/decide', 'POST', { status: status })); }
-function delIdea(id) { if (confirm('تحذف الفكرة؟')) quiet(act('ideas/' + id, 'DELETE')); }
-async function sendChat() {
-  var text = val('chat_text'); if (!text.trim()) return;
-  byId('chat_text').value = '';
-  try { await act('chat', 'POST', { text: text }); }
-  catch (e) { if (byId('chat_text')) byId('chat_text').value = text; }
-}
-function editRole(id) {
-  var r = S.roles.find(function (x) { return x.id === id; });
-  var name = prompt('اسم الرول', r.name); if (name === null) return;
-  var duties = prompt('المسؤوليات', r.duties); if (duties === null) return;
-  var tasks = prompt('المهام', r.tasks); if (tasks === null) return;
-  quiet(act('roles/' + id, 'PUT', { name: name, duties: duties, tasks: tasks }));
-}
-function delRole(id) { if (confirm('تحذف الرول؟')) quiet(act('roles/' + id, 'DELETE')); }
-function setUserRole(id, roleId) { quiet(act('members/' + id, 'PATCH', { roleId: roleId })); }
-function setOwner(id, owner) { if (confirm(owner ? 'تعطيه صلاحية شريك أونر؟' : 'تسحب منه صلاحية شريك أونر؟')) quiet(act('members/' + id + '/owner', 'POST', { owner: owner })); }
-function delUser(id) { if (confirm('تطرد العضو؟ مهامه تنحذف ورمز الدعوة يتغير.')) quiet(act('members/' + id, 'DELETE')); }
-function setEmoji(e) { quiet(act('team', 'PATCH', { emoji: e })); }
-function saveTeam() { quiet(act('team', 'PATCH', { name: val('tn') }).then(function () { toast('تم الحفظ'); })); }
-function saveWeek() { quiet(act('week', 'PUT', { weekEnd: new Date(val('ld')).getTime() }).then(function () { if (byId('ld')) byId('ld').defaultValue = byId('ld').value; toast('تم حفظ الموعد'); })); }
-function newWeek() { if (confirm('تبدأ أسبوع جديد من الحين؟')) quiet(act('week', 'POST', {}).then(function () { lastView = ''; render(); confetti(); })); }
-function newCode() { if (confirm('تغيّر الرمز؟ القديم يبطل.')) quiet(act('code', 'POST', {})); }
-function delTeam() { if (confirm('تحذف الفريق وكل بياناته؟ ما تقدر ترجعها.')) quiet(api('/t/' + teamId + '/team', 'DELETE').then(goHome)); }
-
-/* ملفي من الصفحة الرئيسية */
-function showMe() {
-  editImg = {};
-  modal(profileForm(me) + '<button class="sm" onclick="closeModal()">إغلاق</button>');
-}
-async function saveProfile() {
-  var body = { name: val('pf_name'), bio: val('pf_bio') };
-  if (editImg.avatar) body.avatar = editImg.avatar;
-  if (editImg.banner) body.banner = editImg.banner;
-  try {
-    await api('/profile', 'POST', body);
-    editImg = {}; closeModal(); lastView = '';
-    await load();
-    toast('تم حفظ ملفك ✅');
-  } catch (e) {}
-}
-async function changePass() {
-  try {
-    await api('/password', 'POST', { oldPass: val('pw_old'), newPass: val('pw_new') });
-    clear(['pw_old', 'pw_new']); toast('تم تغيير الباسورد 🔑');
-  } catch (e) {}
-}
-
-/* ---------- حركات الخلفية وتأثير الأزرار الكبيرة ---------- */
-(function () {
-  var c = byId('stars'), x = c.getContext('2d'), stars = [], W, H;
-  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function size() {
-    W = c.width = innerWidth; H = c.height = innerHeight;
-    stars = [];
-    for (var i = 0; i < Math.min(90, W / 12); i++) stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.7 + .4, v: Math.random() * .3 + .08, p: Math.random() * 6 });
-    draw(0);
-  }
-  function draw(t) {
-    x.clearRect(0, 0, W, H);
-    stars.forEach(function (s) {
-      if (!still) { s.y -= s.v; if (s.y < 0) { s.y = H; s.x = Math.random() * W; } }
-      x.globalAlpha = .25 + .45 * Math.abs(Math.sin(t / 900 + s.p));
-      x.fillStyle = '#cfe0ff'; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill();
-    });
-  }
-  function loop(t) { draw(t); requestAnimationFrame(loop); }
-  addEventListener('resize', size); size();
-  if (!still) requestAnimationFrame(loop);
-
-  document.addEventListener('pointermove', function (e) {
-    var b = e.target.closest && e.target.closest('.choice');
-    if (!b || still || e.pointerType !== 'mouse') return;
-    var r = b.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-    b.style.setProperty('--mx', px * 100 + '%'); b.style.setProperty('--my', py * 100 + '%');
-    b.style.transform = 'perspective(700px) rotateX(' + (.5 - py) * 9 + 'deg) rotateY(' + (px - .5) * 9 + 'deg)';
-  });
-  document.addEventListener('pointerout', function (e) {
-    var b = e.target.closest && e.target.closest('.choice');
-    if (b && !b.contains(e.relatedTarget)) b.style.transform = '';
-  });
-})();
-
-/* ---------- البداية: الحساب محفوظ فتدخل على طول ---------- */
-if (token) {
-  load().catch(function () { if (token) { showAuth('login'); toast('ما قدرت أتصل، جرب مرة ثانية', true); } });
-} else showAuth('login');
-</script>
+<script src="/index.js"></script>
 </body>
 </html>
