@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
+const TZ_NAME = process.env.TZ_NAME || 'Asia/Riyadh';   // توقيت "اليوم" للتارقت اليومي
 const DATA = path.join(__dirname, 'data.json');
 const INDEX = path.join(__dirname, 'index.html');
 
@@ -19,7 +20,15 @@ if (!db) {
   };
 }
 db.secret = db.secret || crypto.randomBytes(32).toString('hex');
+db.daily = db.daily || [];          // قوالب التارقت اليومي
+db.dailyGen = db.dailyGen || {};    // لمنع تكرار توليد نفس المهمة
 const nid = () => db.seq++;
+
+/* الأونر الأساسي: أول إداري موجود (للبيانات القديمة) */
+if (db.users.length && !db.users.some(u => u.primary)) {
+  const first = db.users.find(u => u.isAdmin);
+  if (first) first.primary = true;
+}
 
 let timer = null;
 function save() {
@@ -28,6 +37,8 @@ function save() {
     try { fs.writeFileSync(DATA, JSON.stringify(db)); } catch (e) { console.error('save error', e.message); }
   }, 300);
 }
+
+const todayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ_NAME });
 
 /* ---------- الباسورد والتوكن ---------- */
 function hashPw(pw) {
@@ -56,26 +67,26 @@ function verify(t) {
   } catch (e2) { return null; }
 }
 
-/* حساب الأدمن أول مرة */
+/* حساب الأونر أول مرة */
 if (!db.users.length) {
   const u = String(process.env.ADMIN_USER || 'admin').toLowerCase();
   const p = process.env.ADMIN_PASS || 'admin123';
-  db.users.push({ id: nid(), username: u, name: 'المدير', hash: hashPw(p), isAdmin: true, roleId: null });
-  console.log('تم إنشاء حساب الأدمن:', u);
+  db.users.push({ id: nid(), username: u, name: 'المدير', hash: hashPw(p), isAdmin: true, primary: true, roleId: null });
+  console.log('تم إنشاء حساب الأونر:', u);
   save();
 }
 
 /* ---------- أدوات ---------- */
 const clean = (s, n) => String(s == null ? '' : s).trim().slice(0, n || 500);
 const pub = u => ({
-  id: u.id, name: u.name, username: u.username, isAdmin: u.isAdmin, roleId: u.roleId,
+  id: u.id, name: u.name, username: u.username, isAdmin: !!u.isAdmin, primary: !!u.primary, roleId: u.roleId,
   bio: u.bio || '', hasAvatar: !!u.avatar, hasBanner: !!u.banner, imgV: u.imgV || 0
 });
 
 /* الصور: تُخزن كـ data URL بعد فحصها */
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const MAX_AVATAR = 200000;  // حرف (تقريبًا 150KB)
-const MAX_BANNER = 450000;  // حرف (تقريبًا 330KB)
+const MAX_AVATAR = 200000;
+const MAX_BANNER = 450000;
 /* يرجع: null = ما فيه صورة، false = صورة غير صالحة، غير كذا = الصورة نفسها */
 function imgOk(v, max) {
   if (v == null || v === '') return null;
@@ -99,6 +110,24 @@ function news(text) {
   db.news.push({ id: nid(), text, t: Date.now() });
   db.news = db.news.slice(-200);
 }
+
+/* التارقت اليومي: يوزع كل قالب على كل الأعضاء، مرة لكل يوم */
+function ensureDaily() {
+  const d = todayStr();
+  let added = false;
+  Object.keys(db.dailyGen).forEach(k => { if (k.indexOf(d + '|') !== 0) delete db.dailyGen[k]; });
+  db.daily.forEach(tp => db.users.forEach(u => {
+    const k = d + '|' + tp.id + '|' + u.id;
+    if (db.dailyGen[k]) return;
+    db.dailyGen[k] = 1;
+    db.tasks.push({ id: nid(), title: tp.title, desc: tp.desc || '', date: d, assignee: u.id, percent: 0, tpl: tp.id });
+    added = true;
+  }));
+  if (added) { db.rev++; save(); }
+  return added;
+}
+ensureDaily();
+setInterval(ensureDaily, 60 * 1000);
 
 const fails = {};
 function tooMany(ip) {
@@ -128,7 +157,7 @@ async function route(req, res, p, url, body) {
     return send(res, 200, { token: sign(u.id) });
   }
 
-  /* إنشاء حساب (مفتوح للجميع) */
+  /* إنشاء حساب (مفتوح للجميع، حساب عادي) */
   if (m === 'POST' && p === '/api/signup') {
     const ip = req.socket.remoteAddress || 'x';
     if (signupLimited(ip)) return send(res, 429, { error: 'حاولت كثير، جرب بعد شوي' });
@@ -146,11 +175,12 @@ async function route(req, res, p, url, body) {
 
     const name = clean(body.name, 40) || username;
     const u = {
-      id: nid(), username, name, hash: hashPw(password), isAdmin: false, roleId: null,
+      id: nid(), username, name, hash: hashPw(password), isAdmin: false, primary: false, roleId: null,
       bio: clean(body.bio, 300), avatar: avatar || '', banner: banner || '', imgV: Date.now()
     };
     db.users.push(u);
     news('👋 ' + name + ' انضم للفريق');
+    ensureDaily();                 // يستلم تارقت اليوم مباشرة
     db.rev++; save();
 
     const s = signups[ip] && Date.now() - signups[ip].t < 60 * 60e3 ? signups[ip] : { n: 0, t: Date.now() };
@@ -164,15 +194,17 @@ async function route(req, res, p, url, body) {
 
   const ok = () => { db.rev++; save(); send(res, 200, { ok: true }); };
   const bad = (msg, code) => send(res, code || 400, { error: msg });
-  const adminOnly = () => { if (!me.isAdmin) { bad('هذا الشي للإداري فقط', 403); return false; } return true; };
+  const adminOnly = () => { if (!me.isAdmin) { bad('هذا الشي للأونر فقط', 403); return false; } return true; };
+  const primaryOnly = () => { if (!me.primary) { bad('هذا الشي للأونر الأساسي فقط', 403); return false; } return true; };
   let mm;
 
   if (m === 'GET' && p === '/api/state') {
+    ensureDaily();
     if (+url.searchParams.get('rev') === db.rev) return send(res, 200, { same: true });
     return send(res, 200, {
       rev: db.rev, me: pub(me), users: db.users.map(pub), roles: db.roles, tasks: db.tasks,
       ideas: db.ideas, chat: db.chat.slice(-150), news: db.news.slice(-100),
-      settings: { launchDate: db.settings.launchDate }
+      daily: db.daily, settings: { launchDate: db.settings.launchDate }
     });
   }
 
@@ -204,21 +236,34 @@ async function route(req, res, p, url, body) {
     if (db.users.some(u => u.username === username)) return bad('اسم المستخدم مأخوذ');
     db.users.push({
       id: nid(), username, name: clean(body.name, 40) || username, hash: hashPw(password),
-      isAdmin: !!body.isAdmin, roleId: body.roleId ? +body.roleId : null
+      isAdmin: me.primary ? !!body.isAdmin : false,   // بس الأونر الأساسي يسوي شريك أونر
+      primary: false, roleId: body.roleId ? +body.roleId : null
     });
+    ensureDaily();
     return ok();
   }
-  if ((mm = p.match(/^\/api\/users\/(\d+)$/))) {
+  if ((mm = p.match(/^\/api\/users\/(\d+)(?:\/(owner))?$/))) {
     if (!adminOnly()) return;
     const id = +mm[1];
     const u = db.users.find(x => x.id === id);
     if (!u) return bad('غير موجود', 404);
-    if (m === 'PATCH') {
+
+    /* الأونر الأساسي يعطي/يسحب "شريك أونر" */
+    if (m === 'POST' && mm[2] === 'owner') {
+      if (!primaryOnly()) return;
+      if (u.primary) return bad('ما تقدر تغيّر الأونر الأساسي');
+      u.isAdmin = !!body.owner;
+      news(u.isAdmin ? '🤝 ' + u.name + ' صار شريك الأونر' : '🔻 ' + u.name + ' ما عاد شريك أونر');
+      return ok();
+    }
+    if (m === 'PATCH' && !mm[2]) {
       if ('roleId' in body) u.roleId = body.roleId ? +body.roleId : null;
       return ok();
     }
-    if (m === 'DELETE') {
+    if (m === 'DELETE' && !mm[2]) {
       if (id === me.id) return bad('ما تقدر تحذف نفسك');
+      if (u.primary) return bad('ما تقدر تحذف الأونر الأساسي');
+      if (u.isAdmin && !me.primary) return bad('بس الأونر الأساسي يحذف شريك أونر', 403);
       db.users = db.users.filter(x => x.id !== id);
       db.tasks = db.tasks.filter(t => t.assignee !== id);
       return ok();
@@ -262,7 +307,7 @@ async function route(req, res, p, url, body) {
     if (!adminOnly()) return;
     const title = clean(body.title, 120);
     if (!title) return bad('اكتب عنوان المهمة');
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : new Date().toISOString().slice(0, 10);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : todayStr();
     const targets = body.assignee === 'all' ? db.users.map(u => u.id) : [+body.assignee];
     targets.forEach(a => {
       if (db.users.some(u => u.id === a))
@@ -290,6 +335,22 @@ async function route(req, res, p, url, body) {
       db.tasks = db.tasks.filter(x => x.id !== id);
       return ok();
     }
+  }
+
+  /* التارقت اليومي (قوالب توزع على الكل كل يوم) */
+  if (m === 'POST' && p === '/api/daily') {
+    if (!adminOnly()) return;
+    const title = clean(body.title, 120);
+    if (!title) return bad('اكتب عنوان التارقت');
+    db.daily.push({ id: nid(), title, desc: clean(body.desc, 400) });
+    news('🔁 تارقت يومي جديد: «' + title + '»');
+    ensureDaily();
+    return ok();
+  }
+  if ((mm = p.match(/^\/api\/daily\/(\d+)$/)) && m === 'DELETE') {
+    if (!adminOnly()) return;
+    db.daily = db.daily.filter(x => x.id !== +mm[1]);
+    return ok();
   }
 
   /* الأفكار */
