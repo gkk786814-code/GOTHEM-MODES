@@ -76,6 +76,19 @@ if (!db.users.length) {
   save();
 }
 
+/* استرجاع حساب نسيت باسورده: شغّل السيرفر مرة واحدة مع RESET_USER و RESET_PASS */
+if (process.env.RESET_USER && process.env.RESET_PASS) {
+  const ru = db.users.find(x => x.username === String(process.env.RESET_USER).trim().toLowerCase());
+  if (ru) {
+    ru.hash = hashPw(process.env.RESET_PASS);
+    save();
+    console.log('تم تغيير باسورد الحساب:', ru.username);
+  } else {
+    console.log('ما لقيت المستخدم:', process.env.RESET_USER);
+  }
+}
+console.log('الحسابات الموجودة:', db.users.map(x => x.username + (x.primary ? ' (الأونر)' : '')).join(' ، '));
+
 /* ---------- أدوات ---------- */
 const clean = (s, n) => String(s == null ? '' : s).trim().slice(0, n || 500);
 const pub = u => ({
@@ -242,7 +255,7 @@ async function route(req, res, p, url, body) {
     ensureDaily();
     return ok();
   }
-  if ((mm = p.match(/^\/api\/users\/(\d+)(?:\/(owner))?$/))) {
+  if ((mm = p.match(/^\/api\/users\/(\d+)(?:\/(owner|reset))?$/))) {
     if (!adminOnly()) return;
     const id = +mm[1];
     const u = db.users.find(x => x.id === id);
@@ -254,6 +267,14 @@ async function route(req, res, p, url, body) {
       if (u.primary) return bad('ما تقدر تغيّر الأونر الأساسي');
       u.isAdmin = !!body.owner;
       news(u.isAdmin ? '🤝 ' + u.name + ' صار شريك الأونر' : '🔻 ' + u.name + ' ما عاد شريك أونر');
+      return ok();
+    }
+    /* الأونر يغيّر باسورد عضو نسيه */
+    if (m === 'POST' && mm[2] === 'reset') {
+      if (u.id !== me.id && u.isAdmin && !me.primary) return bad('بس الأونر الأساسي يغيّر باسورد شريك أونر', 403);
+      const np = String(body.password || '');
+      if (np.length < 4) return bad('الباسورد 4 حروف على الأقل');
+      u.hash = hashPw(np);
       return ok();
     }
     if (m === 'PATCH' && !mm[2]) {
