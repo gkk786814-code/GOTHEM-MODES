@@ -201,6 +201,16 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 .tabs2 button.on{background:var(--panel2);border-color:var(--accent);color:#fff;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chips button{margin:0}
+/* ---------- سطر المهمة ---------- */
+.trow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.trow:last-child{border:none}
+.trow .grow{flex:1;min-width:0;word-break:break-word}
+.trow.done .grow b{text-decoration:line-through;color:var(--muted)}
+.chk{flex:none;width:34px;height:34px;border-radius:10px;border:2px solid var(--accent);background:rgba(8,12,24,.7);color:#081020;font-size:20px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .15s,background .2s}
+.chk:hover{transform:scale(1.08)}
+.chk.on{background:var(--good);border-color:var(--good)}
+.chk.dis{cursor:default;border-color:var(--line);opacity:.8}
+.chk.dis:hover{transform:none}
 /* ---------- الأوسمة ---------- */
 .badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .badge{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center;filter:grayscale(1);opacity:.4}
