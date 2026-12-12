@@ -313,6 +313,25 @@ function teamRoute(req, res, me, t, sub, url, body) {
     }
   }
 
+  /* العضو يسجّل إنجاز: لو المهمة موجودة عنده تُكمَّل، وإذا لا تنضاف وتنحسب له */
+  if (m === 'POST' && sub === 'done') {
+    const title = clean(body.title, 120);
+    if (!title) return bad('اكتب وش اللي خلصته');
+    const d = todayStr(), low = title.toLowerCase();
+    const mine = t.tasks.filter(x => x.assignee === me.id);
+    if (mine.filter(x => x.self && x.date === d).length >= 20) return bad('وصلت الحد اليومي للتسجيل');
+    const open = mine.find(x => x.percent < 100 && x.title.trim().toLowerCase() === low);
+    if (open) {
+      open.percent = 100;                      /* مهمة موجودة: نكمّلها بدل ما نكررها */
+    } else {
+      if (mine.some(x => x.percent === 100 && x.date === d && x.title.trim().toLowerCase() === low))
+        return bad('هذي مسجلة عندك اليوم');
+      t.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date: d, assignee: me.id, percent: 100, self: true });
+    }
+    news(t, '✅ ' + me.name + ' أنجز المهمة «' + title + '» — 100%');
+    return ok();
+  }
+
   /* المهام */
   if (m === 'POST' && sub === 'tasks') {
     if (!adminOnly()) return;
