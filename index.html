@@ -10,9 +10,10 @@
 :root{--bg:#0e1522;--panel:#161f30;--panel2:#1d2840;--line:#2b3852;--text:#e8edf6;--muted:#8c9ab3;--accent:#5ab0ff;--good:#4fd1a1;--warn:#ffb84d;--bad:#ff6b7a}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Tajawal',system-ui,sans-serif;font-size:16px;line-height:1.6;direction:rtl}
+a{color:var(--accent)}
 header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 14px}
 header h1{font-size:18px;white-space:nowrap}
-header .who{margin-inline-start:auto;color:var(--muted);font-size:14px;white-space:nowrap}
+header .who{margin-inline-start:auto;color:var(--muted);font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:8px}
 nav{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;border-bottom:1px solid var(--line)}
 nav button{flex:none;background:transparent;border:1px solid var(--line);color:var(--muted);padding:7px 14px;border-radius:20px;cursor:pointer;font:inherit;font-size:15px}
 nav button.on{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:700}
@@ -27,6 +28,7 @@ input,textarea,select{width:100%;background:var(--bg);color:var(--text);border:1
 input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input[type=checkbox]{width:auto;margin:0 0 0 6px}
 input[type=range]{padding:0;border:none;background:none;accent-color:var(--accent);margin:6px 0 0}
+input[type=file]{padding:7px;font-size:14px}
 textarea{resize:vertical;min-height:60px}
 button.b{background:var(--accent);color:#06121f;border:none;border-radius:8px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer}
 button.sm{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer;margin-inline-end:6px}
@@ -47,30 +49,64 @@ button.on{border-color:var(--accent);color:var(--accent)}
 .msg.me{background:#1c3556;margin-inline-start:auto}
 .msg small{color:var(--muted);display:block;font-size:12px}
 .st-ready{color:var(--good)}.st-trash{color:var(--bad)}.st-pending{color:var(--warn)}
-.login{max-width:360px;margin:12vh auto}
+.login{max-width:360px;margin:8vh auto}
+.login.wide{max-width:430px}
 .login h1{margin-bottom:6px}
 .err{color:var(--bad);min-height:24px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:10px}
 .stats div{background:var(--panel2);border-radius:10px;padding:8px}
 .stats b{display:block;font-size:22px}
+/* الصور والبانر */
+.av{border-radius:50%;object-fit:cover;background:var(--panel2);display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent);flex:none;vertical-align:middle}
+.ban{height:130px;border-radius:10px;background:linear-gradient(135deg,#1d2840,#2b5a8a);background-size:cover;background-position:center}
+.pav{margin-top:-44px;margin-inline-start:14px;border:3px solid var(--panel)}
+.pbody{padding-top:4px}
+.bio{margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.prev-ban{height:100px;border-radius:10px;border:1px dashed var(--line);background:linear-gradient(135deg,#1d2840,#2b5a8a);background-size:cover;background-position:center;margin-bottom:8px}
+.prev-av{width:76px;height:76px;border-radius:50%;border:1px dashed var(--line);background:var(--panel2) center/cover;margin:-40px 14px 8px;position:relative;border-color:var(--accent)}
+.fl{display:block;font-size:13px;color:var(--muted);margin:2px 0 4px}
 @media (max-width:480px){.cd b{font-size:24px}header h1{font-size:16px}}
 </style>
 </head>
 <body>
 
+<!-- دخول -->
 <div id="loginBox" class="login card" style="display:none">
   <h1>موقع الفريق</h1>
-  <p class="muted" style="margin-bottom:14px">ادخل باسم المستخدم والباسورد اللي عطاك إياهم الإداري.</p>
+  <p class="muted" style="margin-bottom:14px">ادخل باسم المستخدم والباسورد، أو سوّ حساب جديد.</p>
   <input id="lu" placeholder="اسم المستخدم" autocomplete="username" autocapitalize="none">
   <input id="lp" type="password" placeholder="الباسورد" autocomplete="current-password">
   <div class="err" id="lerr"></div>
   <button class="b" style="width:100%" onclick="doLogin()">دخول</button>
+  <p class="muted" style="text-align:center;margin-top:14px">ما عندك حساب؟ <a href="#" onclick="showSignup();return false">إنشاء حساب</a></p>
+</div>
+
+<!-- إنشاء حساب -->
+<div id="signupBox" class="login wide card" style="display:none">
+  <h1>إنشاء حساب</h1>
+  <p class="muted" style="margin-bottom:14px">عبّي بياناتك، وتقدر تحط صورتك والبانر والبايو.</p>
+
+  <div class="prev-ban" id="sp_banner"></div>
+  <div class="prev-av" id="sp_avatar"></div>
+
+  <label class="fl">البانر (الصورة العريضة)</label>
+  <input type="file" accept="image/*" onchange="signPick('banner',this)">
+  <label class="fl">الصورة الشخصية</label>
+  <input type="file" accept="image/*" onchange="signPick('avatar',this)">
+
+  <input id="su_name" placeholder="الاسم الظاهر" maxlength="40">
+  <input id="su_user" placeholder="اسم المستخدم (إنجليزي، أرقام، _)" autocapitalize="none" autocomplete="username" maxlength="20">
+  <input id="su_pass" type="password" placeholder="الباسورد (4 حروف على الأقل)" autocomplete="new-password">
+  <textarea id="su_bio" placeholder="البايو: عرّف بنفسك (اختياري)" maxlength="300"></textarea>
+  <div class="err" id="serr"></div>
+  <button class="b" style="width:100%" onclick="doSignup()">أنشئ الحساب</button>
+  <p class="muted" style="text-align:center;margin-top:14px">عندك حساب؟ <a href="#" onclick="showLoginForm();return false">تسجيل الدخول</a></p>
 </div>
 
 <div id="appBox" style="display:none">
   <header>
     <h1>🛠️ موقع الفريق</h1>
-    <span class="who" id="who"></span>
+    <span class="who"><span id="whoAv"></span><span id="who"></span></span>
     <button class="sm" onclick="logout()">خروج</button>
   </header>
   <nav id="nav"></nav>
@@ -82,6 +118,8 @@ var token = localStorage.getItem('token');
 var S = null, me = null, rev = 0;
 var tab = localStorage.getItem('tab') || 'home';
 var viewUser = null, taskFilter = 'all';
+var signImg = { avatar: null, banner: null };
+var editImg = {};
 
 function $(s) { return document.querySelector(s); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -93,6 +131,40 @@ function bar(p) { return '<div class="bar"><i style="width:' + p + '%"></i><b>' 
 function when(t) { return new Date(t).toLocaleString('ar-SA', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }); }
 function val(id) { return document.getElementById(id).value; }
 function clear(ids) { ids.forEach(function (i) { document.getElementById(i).value = ''; }); }
+
+/* صورة المستخدم: صورته أو أول حرف من اسمه */
+function av(u, s, cls) {
+  var st = 'width:' + s + 'px;height:' + s + 'px;font-size:' + Math.round(s / 2.2) + 'px';
+  if (u && u.hasAvatar) return '<img class="av ' + (cls || '') + '" style="' + st + '" src="/img/' + u.id + '/avatar?v=' + (u.imgV || 0) + '" alt="">';
+  return '<span class="av ' + (cls || '') + '" style="' + st + '">' + esc(((u && u.name) || '?').charAt(0)) + '</span>';
+}
+function bannerStyle(u) {
+  return u && u.hasBanner ? ' style="background-image:url(/img/' + u.id + '/banner?v=' + (u.imgV || 0) + ')"' : '';
+}
+
+/* تصغير الصورة وقصّها قبل الرفع */
+function pickImg(file, w, h) {
+  return new Promise(function (res, rej) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var s = Math.max(w / im.width, h / im.height);
+        var dw = im.width * s, dh = im.height * s;
+        var x = c.getContext('2d');
+        x.fillStyle = '#161f30'; x.fillRect(0, 0, w, h);
+        x.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        res(c.toDataURL('image/jpeg', 0.82));
+      };
+      im.onerror = rej;
+      im.src = fr.result;
+    };
+    fr.onerror = rej;
+    fr.readAsDataURL(file);
+  });
+}
+function dims(kind) { return kind === 'avatar' ? [256, 256] : [900, 300]; }
 
 async function api(url, method, body) {
   var r = await fetch('/api' + url, {
@@ -121,7 +193,7 @@ async function poll() {
 }
 setInterval(poll, 3000);
 
-/* ---------- الدخول ---------- */
+/* ---------- الدخول وإنشاء الحساب ---------- */
 async function doLogin() {
   var r = await fetch('/api/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -133,13 +205,54 @@ async function doLogin() {
   document.getElementById('lerr').textContent = '';
   showApp(); await load();
 }
+
+function showLoginForm() {
+  document.getElementById('signupBox').style.display = 'none';
+  document.getElementById('appBox').style.display = 'none';
+  document.getElementById('loginBox').style.display = 'block';
+}
+function showSignup() {
+  document.getElementById('loginBox').style.display = 'none';
+  document.getElementById('appBox').style.display = 'none';
+  document.getElementById('signupBox').style.display = 'block';
+}
+
+async function signPick(kind, input) {
+  var f = input.files[0]; if (!f) return;
+  var d = dims(kind);
+  try { signImg[kind] = await pickImg(f, d[0], d[1]); }
+  catch (e) { alert('ما قدرت أفتح الصورة، جرب صورة ثانية'); return; }
+  document.getElementById(kind === 'avatar' ? 'sp_avatar' : 'sp_banner').style.backgroundImage = 'url(' + signImg[kind] + ')';
+}
+
+async function doSignup() {
+  var errEl = document.getElementById('serr');
+  errEl.textContent = '';
+  var r = await fetch('/api/signup', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: val('su_name'), username: val('su_user'), password: val('su_pass'), bio: val('su_bio'),
+      avatar: signImg.avatar, banner: signImg.banner
+    })
+  });
+  var d = await r.json().catch(function () { return {}; });
+  if (!r.ok) { errEl.textContent = d.error || 'خطأ'; return; }
+  token = d.token; localStorage.setItem('token', token);
+  signImg = { avatar: null, banner: null };
+  clear(['su_name', 'su_user', 'su_pass', 'su_bio']);
+  document.getElementById('sp_avatar').style.backgroundImage = '';
+  document.getElementById('sp_banner').style.backgroundImage = '';
+  tab = 'profile'; viewUser = null; localStorage.setItem('tab', tab);
+  showApp(); await load();
+}
+
 function logout() {
   localStorage.removeItem('token'); token = null; S = null;
-  document.getElementById('loginBox').style.display = 'block';
-  document.getElementById('appBox').style.display = 'none';
+  showLoginForm();
 }
 function showApp() {
   document.getElementById('loginBox').style.display = 'none';
+  document.getElementById('signupBox').style.display = 'none';
   document.getElementById('appBox').style.display = 'block';
 }
 document.getElementById('lp').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
@@ -234,17 +347,35 @@ var VIEWS = {
     var u = S.users.find(function (x) { return x.id === uid; }) || me;
     var ts = S.tasks.filter(function (t) { return t.assignee === u.id; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
     var myNews = S.news.filter(function (n) { return n.text.indexOf(u.name) >= 0 && /أنجز|تقدم/.test(n.text); }).slice().reverse();
-    var pw = u.id === me.id ?
+
+    var own = u.id === me.id;
+    var edit = own ?
+      '<div class="card"><h3>✏️ تعديل ملفي</h3>' +
+      '<div class="prev-ban" id="prev_banner" style="' + (editImg.banner ? 'background-image:url(' + editImg.banner + ')' : (u.hasBanner ? 'background-image:url(/img/' + u.id + '/banner?v=' + (u.imgV || 0) + ')' : '')) + '"></div>' +
+      '<div class="prev-av" id="prev_avatar" style="' + (editImg.avatar ? 'background-image:url(' + editImg.avatar + ')' : (u.hasAvatar ? 'background-image:url(/img/' + u.id + '/avatar?v=' + (u.imgV || 0) + ')' : '')) + '"></div>' +
+      '<label class="fl">البانر</label><input type="file" accept="image/*" onchange="editPick(\'banner\',this)">' +
+      '<label class="fl">الصورة الشخصية</label><input type="file" accept="image/*" onchange="editPick(\'avatar\',this)">' +
+      '<input id="pf_name" value="' + esc(u.name) + '" placeholder="الاسم الظاهر" maxlength="40">' +
+      '<textarea id="pf_bio" placeholder="البايو" maxlength="300">' + esc(u.bio || '') + '</textarea>' +
+      '<button class="b" onclick="saveProfile()">حفظ</button></div>' : '';
+
+    var pw = own ?
       '<div class="card"><h3>🔑 تغيير الباسورد</h3>' +
       '<input id="pw_old" type="password" placeholder="الباسورد الحالي">' +
       '<input id="pw_new" type="password" placeholder="الباسورد الجديد">' +
       '<button class="b" onclick="changePass()">غيّر</button></div>' : '';
-    return '<div class="card"><select id="pu" onchange="setViewUser(this.value)">' +
-      S.users.map(function (x) { return '<option value="' + x.id + '"' + (x.id === u.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-      '<h3>' + esc(u.name) + ' <span class="tag">' + esc(rname(u.roleId)) + '</span></h3>' +
-      '<div class="stats"><div><b>' + ts.length + '</b><span class="muted">مهمة</span></div>' +
+
+    return '<div class="card"><select id="pu" onchange="setViewUser(this.value)" style="margin:0">' +
+      S.users.map(function (x) { return '<option value="' + x.id + '"' + (x.id === u.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="card"><div class="ban"' + bannerStyle(u) + '></div><div class="pbody">' +
+      av(u, 88, 'pav') +
+      '<h3 style="margin-top:6px">' + esc(u.name) + ' <span class="tag">' + esc(rname(u.roleId)) + '</span></h3>' +
+      '<p class="muted">@' + esc(u.username) + '</p>' +
+      (u.bio ? '<p class="bio">' + esc(u.bio) + '</p>' : '') + '</div></div>' +
+      '<div class="card"><div class="stats"><div><b>' + ts.length + '</b><span class="muted">مهمة</span></div>' +
       '<div><b>' + ts.filter(function (t) { return t.percent === 100; }).length + '</b><span class="muted">منجزة</span></div>' +
       '<div><b>' + pct(ts) + '%</b><span class="muted">المتوسط</span></div></div>' + bar(pct(ts)) + '</div>' +
+      edit +
       '<div class="card"><h3>ملف الإنجاز</h3>' +
       (ts.map(function (t) { return '<div class="news"><div class="row"><span>' + esc(t.title) + '</span><span class="tag">' + t.date + '</span></div>' + bar(t.percent) + '</div>'; }).join('') || '<p class="muted">ما فيه مهام.</p>') + '</div>' +
       '<div class="card"><h3>سجل التقدم</h3>' + (myNews.map(newsItem).join('') || '<p class="muted">ما فيه شي للحين.</p>') + '</div>' + pw;
@@ -282,7 +413,7 @@ var VIEWS = {
         var opts = '<option value="">بدون رول</option>' + S.roles.map(function (r) {
           return '<option value="' + r.id + '"' + (u.roleId === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>';
         }).join('');
-        return '<div class="news"><div class="row"><span><b>' + esc(u.name) + '</b> <span class="muted">@' + esc(u.username) + (u.isAdmin ? ' · إداري' : '') + '</span></span>' +
+        return '<div class="news"><div class="row"><span>' + av(u, 28) + ' <b>' + esc(u.name) + '</b> <span class="muted">@' + esc(u.username) + (u.isAdmin ? ' · إداري' : '') + '</span></span>' +
           '<span><select style="width:auto;margin:0" onchange="setUserRole(' + u.id + ',this.value)">' + opts + '</select>' +
           (u.id !== me.id ? '<button class="sm danger" onclick="delUser(' + u.id + ')">حذف</button>' : '') + '</span></div></div>';
       }).join('') + '</div>';
@@ -298,10 +429,11 @@ function render() {
   if (tab === 'admin' && !me.isAdmin) tab = 'home';
   var keep = {};
   document.querySelectorAll('#view input[id],#view textarea[id],#view select[id]').forEach(function (e) {
-    if (e.type !== 'checkbox') keep[e.id] = e.value;
+    if (e.type !== 'checkbox' && e.type !== 'file') keep[e.id] = e.value;
   });
   var focus = document.activeElement && document.activeElement.id;
   $('#who').textContent = me.name + (me.isAdmin ? ' (إداري)' : '');
+  $('#whoAv').innerHTML = av(me, 28);
   var tabs = me.isAdmin ? TABS.concat([['admin', '⚙️ الإدارة']]) : TABS;
   $('#nav').innerHTML = tabs.map(function (t) {
     return '<button class="' + (tab === t[0] ? 'on' : '') + '" onclick="setTab(\'' + t[0] + '\')">' + t[1] + '</button>';
@@ -375,9 +507,28 @@ async function changePass() {
   alert('تم تغيير الباسورد'); clear(['pw_old', 'pw_new']);
 }
 
+/* تعديل الملف الشخصي */
+async function editPick(kind, input) {
+  var f = input.files[0]; if (!f) return;
+  var d = dims(kind);
+  try { editImg[kind] = await pickImg(f, d[0], d[1]); }
+  catch (e) { alert('ما قدرت أفتح الصورة، جرب صورة ثانية'); return; }
+  var el = document.getElementById('prev_' + kind);
+  if (el) el.style.backgroundImage = 'url(' + editImg[kind] + ')';
+}
+async function saveProfile() {
+  var body = { name: val('pf_name'), bio: val('pf_bio') };
+  if (editImg.avatar) body.avatar = editImg.avatar;
+  if (editImg.banner) body.banner = editImg.banner;
+  await api('/profile', 'POST', body);
+  editImg = {};
+  await load();
+  alert('تم حفظ ملفك');
+}
+
 /* ---------- البداية ---------- */
 if (token) { showApp(); load().catch(function () {}); }
-else { document.getElementById('loginBox').style.display = 'block'; }
+else { showLoginForm(); }
 </script>
 </body>
 </html>
