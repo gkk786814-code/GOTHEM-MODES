@@ -1,44 +1,84 @@
 'use strict';
-/* موقع الفريق — بدون أي مكتبات خارجية (Node فقط) */
+/* موقع الفريق — نسخة الفِرَق. بدون أي مكتبات خارجية (Node فقط) */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const TZ_NAME = process.env.TZ_NAME || 'Asia/Riyadh';   // توقيت "اليوم" للتارقت اليومي
-const DATA = path.join(__dirname, 'data.json');
+const TZ_NAME = process.env.TZ_NAME || 'Asia/Riyadh';
+const DATA = path.join(process.env.DATA_DIR || __dirname, 'data.json');
 const INDEX = path.join(__dirname, 'index.html');
+const WEEK = 7 * 864e5;
+const EMOJIS = ['🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
 
-/* ---------- التخزين (ملف data.json) ---------- */
+/* ---------- التخزين ---------- */
 let db = null;
-try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { db = null; }
-if (!db) {
-  db = {
-    users: [], roles: [], tasks: [], ideas: [], chat: [], news: [],
-    settings: { launchDate: Date.now() + 7 * 864e5 }, seq: 1, rev: 1
-  };
+if (fs.existsSync(DATA)) {
+  try { db = JSON.parse(fs.readFileSync(DATA, 'utf8')); }
+  catch (e) {
+    /* ما نكتب فوق ملف خربان عشان ما تضيع الحسابات */
+    console.error('ملف data.json خربان، ما راح أشغل السيرفر عشان ما تنمسح البيانات:', e.message);
+    process.exit(1);
+  }
 }
+if (!db) db = { users: [], seq: 1 };
 db.secret = db.secret || crypto.randomBytes(32).toString('hex');
-db.daily = db.daily || [];          // قوالب التارقت اليومي
-db.dailyGen = db.dailyGen || {};    // لمنع تكرار توليد نفس المهمة
+db.urev = db.urev || 1;
 const nid = () => db.seq++;
 
-/* الأونر الأساسي: أول إداري موجود (للبيانات القديمة) */
-if (db.users.length && !db.users.some(u => u.primary)) {
-  const first = db.users.find(u => u.isAdmin);
-  if (first) first.primary = true;
+function flush() {
+  fs.writeFileSync(DATA + '.tmp', JSON.stringify(db));
+  fs.renameSync(DATA + '.tmp', DATA);
 }
-
 let timer = null;
 function save() {
-  clearTimeout(timer);
+  if (timer) return;
   timer = setTimeout(() => {
-    try { fs.writeFileSync(DATA, JSON.stringify(db)); } catch (e) { console.error('save error', e.message); }
+    timer = null;
+    try { flush(); } catch (e) { console.error('save error', e.message); }
   }, 300);
 }
+['SIGINT', 'SIGTERM'].forEach(s => process.on(s, () => {
+  try { flush(); } catch (e) { console.error(e.message); }
+  process.exit(0);
+}));
 
 const todayStr = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ_NAME });
+
+function makeCode() {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c;
+  do { c = Array.from({ length: 6 }, () => abc[crypto.randomInt(abc.length)]).join(''); }
+  while (db.teams.some(t => t.code === c));
+  return c;
+}
+function newTeam(name, emoji, ownerId) {
+  return {
+    id: nid(), name, emoji, code: makeCode(), ownerId, created: Date.now(),
+    weekStart: Date.now(), weekEnd: Date.now() + WEEK, rev: 1,
+    members: {}, roles: [], tasks: [], daily: [], dailyGen: {}, ideas: [], chat: [], news: []
+  };
+}
+
+/* ---------- نقل بيانات النسخة القديمة إلى فريق ---------- */
+if (!db.teams) {
+  db.teams = [];
+  if (db.users.length) {
+    const owner = db.users.find(u => u.primary) || db.users.find(u => u.isAdmin) || db.users[0];
+    const t = newTeam('الفريق الأساسي', '🚀', owner.id);
+    db.users.forEach(u => {
+      t.members[u.id] = { isAdmin: u.id === owner.id || !!u.isAdmin, roleId: u.roleId || null };
+      delete u.isAdmin; delete u.primary; delete u.roleId;
+    });
+    ['roles', 'tasks', 'daily', 'dailyGen', 'ideas', 'chat', 'news'].forEach(k => { if (db[k]) t[k] = db[k]; });
+    if (db.settings && db.settings.launchDate) t.weekEnd = db.settings.launchDate;
+    db.teams.push(t);
+    console.log('تم نقل البيانات القديمة إلى فريق. رمز الدخول:', t.code);
+  }
+  ['roles', 'tasks', 'daily', 'dailyGen', 'ideas', 'chat', 'news', 'settings', 'rev'].forEach(k => delete db[k]);
+  save();
+}
 
 /* ---------- الباسورد والتوكن ---------- */
 function hashPw(pw) {
@@ -52,55 +92,41 @@ function checkPw(pw, stored) {
   const b = Buffer.from(parts[1]);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+const mac = s => crypto.createHmac('sha256', db.secret).update(s).digest('base64url');
 function sign(id) {
-  const p = Buffer.from(JSON.stringify({ id, exp: Date.now() + 30 * 864e5 })).toString('base64url');
-  return p + '.' + crypto.createHmac('sha256', db.secret).update(p).digest('base64url');
+  const p = Buffer.from(JSON.stringify({ id, exp: Date.now() + 90 * 864e5 })).toString('base64url');
+  return p + '.' + mac(p);
 }
 function verify(t) {
   const parts = String(t).split('.');
   if (parts.length !== 2) return null;
-  const e = crypto.createHmac('sha256', db.secret).update(parts[0]).digest('base64url');
-  if (e.length !== parts[1].length || !crypto.timingSafeEqual(Buffer.from(e), Buffer.from(parts[1]))) return null;
+  const e = Buffer.from(mac(parts[0])), g = Buffer.from(parts[1]);
+  if (e.length !== g.length || !crypto.timingSafeEqual(e, g)) return null;
   try {
     const d = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
     return d.exp > Date.now() ? d.id : null;
-  } catch (e2) { return null; }
+  } catch (err) { return null; }
 }
 
-/* حساب الأونر أول مرة */
-if (!db.users.length) {
-  const u = String(process.env.ADMIN_USER || 'admin').toLowerCase();
-  const p = process.env.ADMIN_PASS || 'admin123';
-  db.users.push({ id: nid(), username: u, name: 'المدير', hash: hashPw(p), isAdmin: true, primary: true, roleId: null });
-  console.log('تم إنشاء حساب الأونر:', u);
-  save();
-}
-
-/* استرجاع حساب نسيت باسورده: شغّل السيرفر مرة واحدة مع RESET_USER و RESET_PASS */
+/* استرجاع حساب: شغّل السيرفر مرة مع RESET_USER و RESET_PASS */
 if (process.env.RESET_USER && process.env.RESET_PASS) {
   const ru = db.users.find(x => x.username === String(process.env.RESET_USER).trim().toLowerCase());
-  if (ru) {
-    ru.hash = hashPw(process.env.RESET_PASS);
-    save();
-    console.log('تم تغيير باسورد الحساب:', ru.username);
-  } else {
-    console.log('ما لقيت المستخدم:', process.env.RESET_USER);
-  }
+  if (ru) { ru.hash = hashPw(process.env.RESET_PASS); save(); console.log('تم تغيير باسورد:', ru.username); }
+  else console.log('ما لقيت المستخدم:', process.env.RESET_USER);
 }
-console.log('الحسابات الموجودة:', db.users.map(x => x.username + (x.primary ? ' (الأونر)' : '')).join(' ، '));
 
 /* ---------- أدوات ---------- */
 const clean = (s, n) => String(s == null ? '' : s).trim().slice(0, n || 500);
-const pub = u => ({
-  id: u.id, name: u.name, username: u.username, isAdmin: !!u.isAdmin, primary: !!u.primary, roleId: u.roleId,
-  bio: u.bio || '', hasAvatar: !!u.avatar, hasBanner: !!u.banner, imgV: u.imgV || 0
+const pubUser = u => ({
+  id: u.id, name: u.name, username: u.username, bio: u.bio || '',
+  hasAvatar: !!u.avatar, hasBanner: !!u.banner, imgV: u.imgV || 0
 });
+const isAdmin = (t, id) => t.ownerId === id || !!(t.members[id] && t.members[id].isAdmin);
+const memberUsers = t => db.users.filter(u => t.members[u.id]);
 
-/* الصور: تُخزن كـ data URL بعد فحصها */
 const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const MAX_AVATAR = 200000;
-const MAX_BANNER = 450000;
-/* يرجع: null = ما فيه صورة، false = صورة غير صالحة، غير كذا = الصورة نفسها */
+const MAX_AVATAR = 200000, MAX_BANNER = 450000;
+/* null = ما فيه صورة، false = غير صالحة */
 function imgOk(v, max) {
   if (v == null || v === '') return null;
   if (typeof v !== 'string' || v.length > max || !IMG_RE.test(v)) return false;
@@ -115,200 +141,143 @@ function readBody(req) {
   return new Promise((ok, no) => {
     let d = '';
     req.on('data', c => { d += c; if (d.length > 1.2e6) { no(new Error('big')); req.destroy(); } });
-    req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch (e) { ok({}); } });
+    req.on('end', () => { try { ok((d && JSON.parse(d)) || {}); } catch (e) { ok({}); } });
     req.on('error', no);
   });
 }
-function news(text) {
-  db.news.push({ id: nid(), text, t: Date.now() });
-  db.news = db.news.slice(-200);
+function news(t, text) {
+  t.news.push({ id: nid(), text, t: Date.now() });
+  t.news = t.news.slice(-200);
 }
 
-/* التارقت اليومي: يوزع كل قالب على كل الأعضاء، مرة لكل يوم */
-function ensureDaily() {
+/* التارقت اليومي */
+function ensureDaily(t) {
   const d = todayStr();
   let added = false;
-  Object.keys(db.dailyGen).forEach(k => { if (k.indexOf(d + '|') !== 0) delete db.dailyGen[k]; });
-  db.daily.forEach(tp => db.users.forEach(u => {
+  Object.keys(t.dailyGen).forEach(k => { if (k.indexOf(d + '|') !== 0) delete t.dailyGen[k]; });
+  t.daily.forEach(tp => memberUsers(t).forEach(u => {
     const k = d + '|' + tp.id + '|' + u.id;
-    if (db.dailyGen[k]) return;
-    db.dailyGen[k] = 1;
-    db.tasks.push({ id: nid(), title: tp.title, desc: tp.desc || '', date: d, assignee: u.id, percent: 0, tpl: tp.id });
+    if (t.dailyGen[k]) return;
+    t.dailyGen[k] = 1;
+    t.tasks.push({ id: nid(), title: tp.title, desc: tp.desc || '', date: d, assignee: u.id, percent: 0, tpl: tp.id });
     added = true;
   }));
-  if (added) { db.rev++; save(); }
-  return added;
+  if (added) { t.rev++; save(); }
 }
-ensureDaily();
-setInterval(ensureDaily, 60 * 1000);
+setInterval(() => db.teams.forEach(ensureDaily), 60 * 1000);
 
-const fails = {};
-function tooMany(ip) {
-  const f = fails[ip];
-  return f && f.n >= 10 && Date.now() - f.t < 10 * 60e3;
-}
-const signups = {};
-function signupLimited(ip) {
-  const s = signups[ip];
-  return s && s.n >= 5 && Date.now() - s.t < 60 * 60e3;
+/* تحديد المحاولات */
+const hits = {};
+function limited(key, max, ms) { const h = hits[key]; return !!h && h.n >= max && Date.now() - h.t < ms; }
+function hit(key, ms) {
+  const h = hits[key] && Date.now() - hits[key].t < ms ? hits[key] : { n: 0, t: Date.now() };
+  h.n++; hits[key] = h;
 }
 
-/* ---------- الراوتر ---------- */
-async function route(req, res, p, url, body) {
+/* ---------- مسارات الفريق: /api/t/:id/... ---------- */
+function teamRoute(req, res, me, t, sub, url, body) {
   const m = req.method;
-
-  if (m === 'POST' && p === '/api/login') {
-    const ip = req.socket.remoteAddress || 'x';
-    if (tooMany(ip)) return send(res, 429, { error: 'محاولات كثيرة، انتظر شوي' });
-    const u = db.users.find(x => x.username === clean(body.username, 40).toLowerCase());
-    if (!u || !checkPw(body.password || '', u.hash)) {
-      const f = fails[ip] && Date.now() - fails[ip].t < 10 * 60e3 ? fails[ip] : { n: 0 };
-      f.n++; f.t = Date.now(); fails[ip] = f;
-      return send(res, 400, { error: 'الاسم أو الباسورد غلط' });
-    }
-    delete fails[ip];
-    return send(res, 200, { token: sign(u.id) });
-  }
-
-  /* إنشاء حساب (مفتوح للجميع، حساب عادي) */
-  if (m === 'POST' && p === '/api/signup') {
-    const ip = req.socket.remoteAddress || 'x';
-    if (signupLimited(ip)) return send(res, 429, { error: 'حاولت كثير، جرب بعد شوي' });
-
-    const username = clean(body.username, 40).toLowerCase();
-    const password = String(body.password || '');
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) return send(res, 400, { error: 'اسم المستخدم: إنجليزي أو أرقام أو _ (من 3 إلى 20)' });
-    if (password.length < 4) return send(res, 400, { error: 'الباسورد 4 حروف على الأقل' });
-    if (db.users.some(u => u.username === username)) return send(res, 400, { error: 'اسم المستخدم مأخوذ' });
-
-    const avatar = imgOk(body.avatar, MAX_AVATAR);
-    const banner = imgOk(body.banner, MAX_BANNER);
-    if (avatar === false) return send(res, 400, { error: 'الصورة الشخصية غير صالحة أو كبيرة' });
-    if (banner === false) return send(res, 400, { error: 'البانر غير صالح أو كبير' });
-
-    const name = clean(body.name, 40) || username;
-    const u = {
-      id: nid(), username, name, hash: hashPw(password), isAdmin: false, primary: false, roleId: null,
-      bio: clean(body.bio, 300), avatar: avatar || '', banner: banner || '', imgV: Date.now()
-    };
-    db.users.push(u);
-    news('👋 ' + name + ' انضم للفريق');
-    ensureDaily();                 // يستلم تارقت اليوم مباشرة
-    db.rev++; save();
-
-    const s = signups[ip] && Date.now() - signups[ip].t < 60 * 60e3 ? signups[ip] : { n: 0, t: Date.now() };
-    s.n++; signups[ip] = s;
-    return send(res, 200, { token: sign(u.id) });
-  }
-
-  const uid = verify((req.headers.authorization || '').slice(7));
-  const me = db.users.find(u => u.id === uid);
-  if (!me) return send(res, 401, { error: 'سجل دخولك أول' });
-
-  const ok = () => { db.rev++; save(); send(res, 200, { ok: true }); };
+  const ok = extra => { t.rev++; save(); send(res, 200, Object.assign({ ok: true }, extra)); };
   const bad = (msg, code) => send(res, code || 400, { error: msg });
-  const adminOnly = () => { if (!me.isAdmin) { bad('هذا الشي للأونر فقط', 403); return false; } return true; };
-  const primaryOnly = () => { if (!me.primary) { bad('هذا الشي للأونر الأساسي فقط', 403); return false; } return true; };
+  const admin = isAdmin(t, me.id), owner = t.ownerId === me.id;
+  const adminOnly = () => { if (!admin) bad('هذا الشي للأونر فقط', 403); return admin; };
+  const ownerOnly = () => { if (!owner) bad('هذا الشي للأونر الأساسي فقط', 403); return owner; };
   let mm;
 
-  if (m === 'GET' && p === '/api/state') {
-    ensureDaily();
-    if (+url.searchParams.get('rev') === db.rev) return send(res, 200, { same: true });
+  if (m === 'GET' && sub === 'state') {
+    ensureDaily(t);
+    const rev = t.rev + '.' + db.urev;
+    if (url.searchParams.get('rev') === rev) return send(res, 200, { same: true });
+    const users = memberUsers(t).map(u => Object.assign(pubUser(u), {
+      isAdmin: isAdmin(t, u.id), primary: t.ownerId === u.id, roleId: t.members[u.id].roleId
+    }));
     return send(res, 200, {
-      rev: db.rev, me: pub(me), users: db.users.map(pub), roles: db.roles, tasks: db.tasks,
-      ideas: db.ideas, chat: db.chat.slice(-150), news: db.news.slice(-100),
-      daily: db.daily, settings: { launchDate: db.settings.launchDate }
+      rev, me: users.find(u => u.id === me.id), users,
+      team: { id: t.id, name: t.name, emoji: t.emoji, code: t.code, weekStart: t.weekStart, weekEnd: t.weekEnd },
+      roles: t.roles, tasks: t.tasks, daily: t.daily, ideas: t.ideas,
+      chat: t.chat.slice(-150), news: t.news.slice(-100)
     });
   }
 
-  /* الملف الشخصي (لصاحب الحساب) */
-  if (m === 'POST' && p === '/api/profile') {
+  if (m === 'POST' && sub === 'leave') {
+    if (owner) return bad('أنت الأونر، تقدر تحذف الفريق من صفحة الإدارة');
+    delete t.members[me.id];
+    t.tasks = t.tasks.filter(x => x.assignee !== me.id);
+    news(t, '🚪 ' + me.name + ' طلع من الفريق');
+    return ok();
+  }
+  if (m === 'DELETE' && sub === 'team') {
+    if (!ownerOnly()) return;
+    db.teams = db.teams.filter(x => x !== t);
+    save();
+    return send(res, 200, { ok: true });
+  }
+  if (m === 'PATCH' && sub === 'team') {
+    if (!adminOnly()) return;
     const name = clean(body.name, 40);
-    if (name) me.name = name;
-    if ('bio' in body) me.bio = clean(body.bio, 300);
-    if (body.avatar !== undefined) {
-      const a = imgOk(body.avatar, MAX_AVATAR);
-      if (a === false) return bad('الصورة الشخصية غير صالحة أو كبيرة');
-      me.avatar = a || '';
-    }
-    if (body.banner !== undefined) {
-      const b = imgOk(body.banner, MAX_BANNER);
-      if (b === false) return bad('البانر غير صالح أو كبير');
-      me.banner = b || '';
-    }
-    me.imgV = Date.now();
+    if (name) t.name = name;
+    if (EMOJIS.includes(body.emoji)) t.emoji = body.emoji;
+    return ok();
+  }
+  if (m === 'POST' && sub === 'code') {
+    if (!adminOnly()) return;
+    t.code = makeCode();
+    return ok();
+  }
+  if (m === 'PUT' && sub === 'week') {
+    if (!adminOnly()) return;
+    const d = +body.weekEnd;
+    if (!d || d <= t.weekStart) return bad('تاريخ غلط');
+    t.weekEnd = d;
+    news(t, '⏳ تم تحديث موعد نهاية الأسبوع');
+    return ok();
+  }
+  if (m === 'POST' && sub === 'week') {
+    if (!adminOnly()) return;
+    t.weekStart = Date.now(); t.weekEnd = Date.now() + WEEK;
+    news(t, '🚀 بدأ أسبوع جديد!');
     return ok();
   }
 
-  /* المستخدمين */
-  if (m === 'POST' && p === '/api/users') {
+  /* الأعضاء */
+  if ((mm = sub.match(/^members\/(\d+)(\/owner)?$/))) {
     if (!adminOnly()) return;
-    const username = clean(body.username, 40).toLowerCase();
-    const password = String(body.password || '');
-    if (!username || password.length < 4) return bad('اكتب اسم مستخدم وباسورد (4 حروف على الأقل)');
-    if (db.users.some(u => u.username === username)) return bad('اسم المستخدم مأخوذ');
-    db.users.push({
-      id: nid(), username, name: clean(body.name, 40) || username, hash: hashPw(password),
-      isAdmin: me.primary ? !!body.isAdmin : false,   // بس الأونر الأساسي يسوي شريك أونر
-      primary: false, roleId: body.roleId ? +body.roleId : null
-    });
-    ensureDaily();
-    return ok();
-  }
-  if ((mm = p.match(/^\/api\/users\/(\d+)(?:\/(owner|reset))?$/))) {
-    if (!adminOnly()) return;
-    const id = +mm[1];
-    const u = db.users.find(x => x.id === id);
-    if (!u) return bad('غير موجود', 404);
-
-    /* الأونر الأساسي يعطي/يسحب "شريك أونر" */
-    if (m === 'POST' && mm[2] === 'owner') {
-      if (!primaryOnly()) return;
-      if (u.primary) return bad('ما تقدر تغيّر الأونر الأساسي');
-      u.isAdmin = !!body.owner;
-      news(u.isAdmin ? '🤝 ' + u.name + ' صار شريك الأونر' : '🔻 ' + u.name + ' ما عاد شريك أونر');
-      return ok();
-    }
-    /* الأونر يغيّر باسورد عضو نسيه */
-    if (m === 'POST' && mm[2] === 'reset') {
-      if (u.id !== me.id && u.isAdmin && !me.primary) return bad('بس الأونر الأساسي يغيّر باسورد شريك أونر', 403);
-      const np = String(body.password || '');
-      if (np.length < 4) return bad('الباسورد 4 حروف على الأقل');
-      u.hash = hashPw(np);
+    const id = +mm[1], u = db.users.find(x => x.id === id), mem = t.members[id];
+    if (!u || !mem) return bad('غير موجود', 404);
+    if (m === 'POST' && mm[2]) {
+      if (!ownerOnly()) return;
+      if (id === t.ownerId) return bad('ما تقدر تغيّر الأونر الأساسي');
+      mem.isAdmin = !!body.owner;
+      news(t, mem.isAdmin ? '🤝 ' + u.name + ' صار شريك الأونر' : '🔻 ' + u.name + ' ما عاد شريك أونر');
       return ok();
     }
     if (m === 'PATCH' && !mm[2]) {
-      if ('roleId' in body) u.roleId = body.roleId ? +body.roleId : null;
+      const r = +body.roleId;
+      mem.roleId = t.roles.some(x => x.id === r) ? r : null;
       return ok();
     }
     if (m === 'DELETE' && !mm[2]) {
       if (id === me.id) return bad('ما تقدر تحذف نفسك');
-      if (u.primary) return bad('ما تقدر تحذف الأونر الأساسي');
-      if (u.isAdmin && !me.primary) return bad('بس الأونر الأساسي يحذف شريك أونر', 403);
-      db.users = db.users.filter(x => x.id !== id);
-      db.tasks = db.tasks.filter(t => t.assignee !== id);
+      if (id === t.ownerId) return bad('ما تقدر تحذف الأونر الأساسي');
+      if (mem.isAdmin && !owner) return bad('بس الأونر الأساسي يطرد شريك أونر', 403);
+      delete t.members[id];
+      t.tasks = t.tasks.filter(x => x.assignee !== id);
+      t.code = makeCode();           /* رمز جديد عشان المطرود ما يرجع بالقديم */
       return ok();
     }
   }
-  if (m === 'POST' && p === '/api/password') {
-    if (!checkPw(body.oldPass || '', me.hash)) return bad('الباسورد القديم غلط');
-    if (String(body.newPass || '').length < 4) return bad('الباسورد الجديد قصير');
-    me.hash = hashPw(body.newPass);
-    return ok();
-  }
 
   /* الرولات */
-  if (m === 'POST' && p === '/api/roles') {
+  if (m === 'POST' && sub === 'roles') {
     if (!adminOnly()) return;
     const name = clean(body.name, 40);
     if (!name) return bad('اكتب اسم الرول');
-    db.roles.push({ id: nid(), name, duties: clean(body.duties, 800), tasks: clean(body.tasks, 800) });
+    t.roles.push({ id: nid(), name, duties: clean(body.duties, 800), tasks: clean(body.tasks, 800) });
     return ok();
   }
-  if ((mm = p.match(/^\/api\/roles\/(\d+)$/))) {
+  if ((mm = sub.match(/^roles\/(\d+)$/))) {
     if (!adminOnly()) return;
-    const id = +mm[1];
-    const r = db.roles.find(x => x.id === id);
+    const id = +mm[1], r = t.roles.find(x => x.id === id);
     if (!r) return bad('غير موجود', 404);
     if (m === 'PUT') {
       r.name = clean(body.name, 40) || r.name;
@@ -317,119 +286,213 @@ async function route(req, res, p, url, body) {
       return ok();
     }
     if (m === 'DELETE') {
-      db.roles = db.roles.filter(x => x.id !== id);
-      db.users.forEach(u => { if (u.roleId === id) u.roleId = null; });
+      t.roles = t.roles.filter(x => x.id !== id);
+      Object.values(t.members).forEach(x => { if (x.roleId === id) x.roleId = null; });
       return ok();
     }
   }
 
   /* المهام */
-  if (m === 'POST' && p === '/api/tasks') {
+  if (m === 'POST' && sub === 'tasks') {
     if (!adminOnly()) return;
     const title = clean(body.title, 120);
     if (!title) return bad('اكتب عنوان المهمة');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : todayStr();
-    const targets = body.assignee === 'all' ? db.users.map(u => u.id) : [+body.assignee];
+    const targets = body.assignee === 'all' ? memberUsers(t).map(u => u.id) : [+body.assignee];
     targets.forEach(a => {
-      if (db.users.some(u => u.id === a))
-        db.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, percent: 0 });
+      if (t.members[a]) t.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, percent: 0 });
     });
     return ok();
   }
-  if ((mm = p.match(/^\/api\/tasks\/(\d+)$/))) {
-    const id = +mm[1];
-    const t = db.tasks.find(x => x.id === id);
-    if (!t) return bad('غير موجود', 404);
+  if ((mm = sub.match(/^tasks\/(\d+)$/))) {
+    const id = +mm[1], k = t.tasks.find(x => x.id === id);
+    if (!k) return bad('غير موجود', 404);
     if (m === 'PATCH') {
-      if (t.assignee !== me.id && !me.isAdmin) return bad('مو مهمتك', 403);
+      if (k.assignee !== me.id && !admin) return bad('مو مهمتك', 403);
       const pc = Math.max(0, Math.min(100, Math.round(+body.percent || 0)));
-      const old = t.percent;
-      t.percent = pc;
-      const who = db.users.find(u => u.id === t.assignee);
+      const old = k.percent;
+      k.percent = pc;
+      const who = db.users.find(u => u.id === k.assignee);
       const name = who ? who.name : '؟';
-      if (pc === 100 && old < 100) news('✅ ' + name + ' أنجز المهمة «' + t.title + '» — 100%');
-      else if (pc > old) news('📈 ' + name + ' تقدم في «' + t.title + '» — النسبة ' + pc + '%');
+      if (pc === 100 && old < 100) news(t, '✅ ' + name + ' أنجز المهمة «' + k.title + '» — 100%');
+      else if (pc > old) news(t, '📈 ' + name + ' تقدم في «' + k.title + '» — النسبة ' + pc + '%');
       return ok();
     }
     if (m === 'DELETE') {
       if (!adminOnly()) return;
-      db.tasks = db.tasks.filter(x => x.id !== id);
+      t.tasks = t.tasks.filter(x => x.id !== id);
       return ok();
     }
   }
-
-  /* التارقت اليومي (قوالب توزع على الكل كل يوم) */
-  if (m === 'POST' && p === '/api/daily') {
+  if (m === 'POST' && sub === 'daily') {
     if (!adminOnly()) return;
     const title = clean(body.title, 120);
     if (!title) return bad('اكتب عنوان التارقت');
-    db.daily.push({ id: nid(), title, desc: clean(body.desc, 400) });
-    news('🔁 تارقت يومي جديد: «' + title + '»');
-    ensureDaily();
+    t.daily.push({ id: nid(), title, desc: clean(body.desc, 400) });
+    news(t, '🔁 تارقت يومي جديد: «' + title + '»');
+    ensureDaily(t);
     return ok();
   }
-  if ((mm = p.match(/^\/api\/daily\/(\d+)$/)) && m === 'DELETE') {
+  if ((mm = sub.match(/^daily\/(\d+)$/)) && m === 'DELETE') {
     if (!adminOnly()) return;
-    db.daily = db.daily.filter(x => x.id !== +mm[1]);
+    t.daily = t.daily.filter(x => x.id !== +mm[1]);
     return ok();
   }
 
   /* الأفكار */
-  if (m === 'POST' && p === '/api/ideas') {
+  if (m === 'POST' && sub === 'ideas') {
     const text = clean(body.text, 600);
     if (!text) return bad('اكتب الفكرة');
-    db.ideas.push({ id: nid(), text, by: me.id, t: Date.now(), up: [], down: [], status: 'pending' });
-    news('💡 ' + me.name + ' اقترح فكرة جديدة');
+    t.ideas.push({ id: nid(), text, by: me.id, t: Date.now(), up: [], down: [], status: 'pending' });
+    news(t, '💡 ' + me.name + ' اقترح فكرة جديدة');
     return ok();
   }
-  if ((mm = p.match(/^\/api\/ideas\/(\d+)(?:\/(vote|decide))?$/))) {
-    const id = +mm[1];
-    const i = db.ideas.find(x => x.id === id);
+  if ((mm = sub.match(/^ideas\/(\d+)(?:\/(vote|decide))?$/))) {
+    const id = +mm[1], i = t.ideas.find(x => x.id === id);
     if (!i) return bad('غير موجود', 404);
     if (m === 'POST' && mm[2] === 'vote') {
-      const key = +body.v === 1 ? 'up' : 'down';
-      const other = key === 'up' ? 'down' : 'up';
+      const key = +body.v === 1 ? 'up' : 'down', other = key === 'up' ? 'down' : 'up';
       i[other] = i[other].filter(x => x !== me.id);
       i[key] = i[key].includes(me.id) ? i[key].filter(x => x !== me.id) : i[key].concat(me.id);
       return ok();
     }
     if (m === 'POST' && mm[2] === 'decide') {
       if (!adminOnly()) return;
-      if (['pending', 'trash', 'ready'].indexOf(body.status) < 0) return bad('خطأ');
+      if (!['pending', 'trash', 'ready'].includes(body.status)) return bad('خطأ');
       i.status = body.status;
-      if (i.status === 'ready') news('🟢 فكرة صارت جاهزة للتطبيق');
+      if (i.status === 'ready') news(t, '🟢 فكرة صارت جاهزة للتطبيق');
       return ok();
     }
     if (m === 'DELETE' && !mm[2]) {
       if (!adminOnly()) return;
-      db.ideas = db.ideas.filter(x => x.id !== id);
+      t.ideas = t.ideas.filter(x => x.id !== id);
       return ok();
     }
   }
 
   /* الشات */
-  if (m === 'POST' && p === '/api/chat') {
+  if (m === 'POST' && sub === 'chat') {
     const text = clean(body.text, 500);
     if (!text) return bad('الرسالة فاضية');
-    db.chat.push({ id: nid(), userId: me.id, text, t: Date.now() });
-    db.chat = db.chat.slice(-300);
-    return ok();
-  }
-
-  /* الإعدادات */
-  if (m === 'PUT' && p === '/api/settings') {
-    if (!adminOnly()) return;
-    const d = +body.launchDate;
-    if (!d) return bad('تاريخ غلط');
-    db.settings.launchDate = d;
-    news('⏳ تم تحديث موعد الإطلاق التجريبي');
+    t.chat.push({ id: nid(), userId: me.id, text, t: Date.now() });
+    t.chat = t.chat.slice(-300);
     return ok();
   }
 
   return bad('غير موجود', 404);
 }
 
-/* تقديم الصور (الصورة الشخصية والبانر) */
+/* ---------- الراوتر ---------- */
+function route(req, res, p, url, body) {
+  const m = req.method;
+  const ip = req.socket.remoteAddress || 'x';
+
+  if (m === 'POST' && p === '/api/login') {
+    const username = clean(body.username, 40).toLowerCase();
+    const key = 'login|' + ip + '|' + username;
+    if (limited(key, 10, 6e5)) return send(res, 429, { error: 'محاولات كثيرة، انتظر شوي' });
+    const u = db.users.find(x => x.username === username);
+    if (!u || !checkPw(body.password || '', u.hash)) {
+      hit(key, 6e5);
+      return send(res, 400, { error: 'الاسم أو الباسورد غلط' });
+    }
+    delete hits[key];
+    return send(res, 200, { token: sign(u.id) });
+  }
+
+  if (m === 'POST' && p === '/api/signup') {
+    if (limited('signup|' + ip, 30, 36e5)) return send(res, 429, { error: 'حاولت كثير، جرب بعد شوي' });
+    const username = clean(body.username, 40).toLowerCase();
+    const password = String(body.password || '');
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return send(res, 400, { error: 'اسم المستخدم: إنجليزي أو أرقام أو _ (من 3 إلى 20)' });
+    if (password.length < 4) return send(res, 400, { error: 'الباسورد 4 حروف على الأقل' });
+    if (db.users.some(u => u.username === username)) return send(res, 400, { error: 'اسم المستخدم مأخوذ' });
+    const avatar = imgOk(body.avatar, MAX_AVATAR), banner = imgOk(body.banner, MAX_BANNER);
+    if (avatar === false) return send(res, 400, { error: 'الصورة الشخصية غير صالحة أو كبيرة' });
+    if (banner === false) return send(res, 400, { error: 'البانر غير صالح أو كبير' });
+    const u = {
+      id: nid(), username, name: clean(body.name, 40) || username, hash: hashPw(password),
+      bio: clean(body.bio, 300), avatar: avatar || '', banner: banner || '', imgV: Date.now()
+    };
+    db.users.push(u);
+    save();
+    hit('signup|' + ip, 36e5);
+    return send(res, 200, { token: sign(u.id) });
+  }
+
+  const uid = verify((req.headers.authorization || '').slice(7));
+  const me = db.users.find(u => u.id === uid);
+  if (!me) return send(res, 401, { error: 'سجل دخولك أول' });
+  const bad = (msg, code) => send(res, code || 400, { error: msg });
+
+  if (m === 'GET' && p === '/api/me') {
+    return send(res, 200, {
+      me: pubUser(me), emojis: EMOJIS,
+      teams: db.teams.filter(t => t.members[me.id]).map(t => ({
+        id: t.id, name: t.name, emoji: t.emoji, count: Object.keys(t.members).length,
+        owner: t.ownerId === me.id, weekStart: t.weekStart, weekEnd: t.weekEnd
+      }))
+    });
+  }
+
+  if (m === 'POST' && p === '/api/profile') {
+    const name = clean(body.name, 40);
+    const a = body.avatar === undefined ? undefined : imgOk(body.avatar, MAX_AVATAR);
+    const b = body.banner === undefined ? undefined : imgOk(body.banner, MAX_BANNER);
+    if (a === false) return bad('الصورة الشخصية غير صالحة أو كبيرة');
+    if (b === false) return bad('البانر غير صالح أو كبير');
+    if (name) me.name = name;
+    if ('bio' in body) me.bio = clean(body.bio, 300);
+    if (a !== undefined) me.avatar = a || '';
+    if (b !== undefined) me.banner = b || '';
+    me.imgV = Date.now();
+    db.urev++; save();
+    return send(res, 200, { ok: true });
+  }
+  if (m === 'POST' && p === '/api/password') {
+    if (!checkPw(body.oldPass || '', me.hash)) return bad('الباسورد القديم غلط');
+    if (String(body.newPass || '').length < 4) return bad('الباسورد الجديد قصير');
+    me.hash = hashPw(body.newPass);
+    save();
+    return send(res, 200, { ok: true });
+  }
+
+  /* إنشاء فريق: يبدأ الأسبوع فورًا */
+  if (m === 'POST' && p === '/api/teams') {
+    const name = clean(body.name, 40);
+    if (name.length < 2) return bad('اكتب اسم الفريق (حرفين على الأقل)');
+    if (db.teams.filter(t => t.ownerId === me.id).length >= 5) return bad('تقدر تنشئ 5 فرق كحد أقصى');
+    const t = newTeam(name, EMOJIS.includes(body.emoji) ? body.emoji : EMOJIS[0], me.id);
+    t.members[me.id] = { isAdmin: true, roleId: null };
+    news(t, '🚀 ' + me.name + ' أنشأ الفريق وبدأ الأسبوع!');
+    db.teams.push(t);
+    save();
+    return send(res, 200, { id: t.id });
+  }
+  if (m === 'POST' && p === '/api/teams/join') {
+    const key = 'join|' + me.id;
+    if (limited(key, 10, 6e5)) return bad('محاولات كثيرة، انتظر شوي', 429);
+    const code = clean(body.code, 12).toUpperCase();
+    const t = db.teams.find(x => x.code === code);
+    if (!t) { hit(key, 6e5); return bad('رمز الفريق غلط'); }
+    if (!t.members[me.id]) {
+      t.members[me.id] = { isAdmin: false, roleId: null };
+      news(t, '👋 ' + me.name + ' انضم للفريق');
+      ensureDaily(t);
+      t.rev++; save();
+    }
+    return send(res, 200, { id: t.id });
+  }
+
+  const mm = p.match(/^\/api\/t\/(\d+)\/(.+)$/);
+  if (mm) {
+    const t = db.teams.find(x => x.id === +mm[1]);
+    if (!t || !t.members[me.id]) return bad('ما أنت بهذا الفريق', 403);
+    return teamRoute(req, res, me, t, mm[2], url, body);
+  }
+  return bad('غير موجود', 404);
+}
+
 function serveImg(res, id, kind) {
   const u = db.users.find(x => x.id === id);
   const data = u && u[kind];
@@ -452,12 +515,10 @@ const server = http.createServer(async (req, res) => {
       return res.end(fs.readFileSync(INDEX));
     }
     let im;
-    if (req.method === 'GET' && (im = p.match(/^\/img\/(\d+)\/(avatar|banner)$/))) {
-      return serveImg(res, +im[1], im[2]);
-    }
+    if (req.method === 'GET' && (im = p.match(/^\/img\/(\d+)\/(avatar|banner)$/))) return serveImg(res, +im[1], im[2]);
     if (p.indexOf('/api/') !== 0) { res.writeHead(404); return res.end('not found'); }
     const body = req.method === 'GET' ? {} : await readBody(req);
-    await route(req, res, p, url, body);
+    route(req, res, p, url, body);
   } catch (e) {
     console.error(e);
     if (!res.headersSent) send(res, 500, { error: 'خطأ بالسيرفر' });
