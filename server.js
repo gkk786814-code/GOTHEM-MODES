@@ -67,7 +67,22 @@ if (!db.users.length) {
 
 /* ---------- أدوات ---------- */
 const clean = (s, n) => String(s == null ? '' : s).trim().slice(0, n || 500);
-const pub = u => ({ id: u.id, name: u.name, username: u.username, isAdmin: u.isAdmin, roleId: u.roleId });
+const pub = u => ({
+  id: u.id, name: u.name, username: u.username, isAdmin: u.isAdmin, roleId: u.roleId,
+  bio: u.bio || '', hasAvatar: !!u.avatar, hasBanner: !!u.banner, imgV: u.imgV || 0
+});
+
+/* الصور: تُخزن كـ data URL بعد فحصها */
+const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_AVATAR = 200000;  // حرف (تقريبًا 150KB)
+const MAX_BANNER = 450000;  // حرف (تقريبًا 330KB)
+/* يرجع: null = ما فيه صورة، false = صورة غير صالحة، غير كذا = الصورة نفسها */
+function imgOk(v, max) {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string' || v.length > max || !IMG_RE.test(v)) return false;
+  return v;
+}
+
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
@@ -75,7 +90,7 @@ function send(res, code, obj) {
 function readBody(req) {
   return new Promise((ok, no) => {
     let d = '';
-    req.on('data', c => { d += c; if (d.length > 1e5) { no(new Error('big')); req.destroy(); } });
+    req.on('data', c => { d += c; if (d.length > 1.2e6) { no(new Error('big')); req.destroy(); } });
     req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch (e) { ok({}); } });
     req.on('error', no);
   });
@@ -89,6 +104,11 @@ const fails = {};
 function tooMany(ip) {
   const f = fails[ip];
   return f && f.n >= 10 && Date.now() - f.t < 10 * 60e3;
+}
+const signups = {};
+function signupLimited(ip) {
+  const s = signups[ip];
+  return s && s.n >= 5 && Date.now() - s.t < 60 * 60e3;
 }
 
 /* ---------- الراوتر ---------- */
@@ -108,6 +128,36 @@ async function route(req, res, p, url, body) {
     return send(res, 200, { token: sign(u.id) });
   }
 
+  /* إنشاء حساب (مفتوح للجميع) */
+  if (m === 'POST' && p === '/api/signup') {
+    const ip = req.socket.remoteAddress || 'x';
+    if (signupLimited(ip)) return send(res, 429, { error: 'حاولت كثير، جرب بعد شوي' });
+
+    const username = clean(body.username, 40).toLowerCase();
+    const password = String(body.password || '');
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return send(res, 400, { error: 'اسم المستخدم: إنجليزي أو أرقام أو _ (من 3 إلى 20)' });
+    if (password.length < 4) return send(res, 400, { error: 'الباسورد 4 حروف على الأقل' });
+    if (db.users.some(u => u.username === username)) return send(res, 400, { error: 'اسم المستخدم مأخوذ' });
+
+    const avatar = imgOk(body.avatar, MAX_AVATAR);
+    const banner = imgOk(body.banner, MAX_BANNER);
+    if (avatar === false) return send(res, 400, { error: 'الصورة الشخصية غير صالحة أو كبيرة' });
+    if (banner === false) return send(res, 400, { error: 'البانر غير صالح أو كبير' });
+
+    const name = clean(body.name, 40) || username;
+    const u = {
+      id: nid(), username, name, hash: hashPw(password), isAdmin: false, roleId: null,
+      bio: clean(body.bio, 300), avatar: avatar || '', banner: banner || '', imgV: Date.now()
+    };
+    db.users.push(u);
+    news('👋 ' + name + ' انضم للفريق');
+    db.rev++; save();
+
+    const s = signups[ip] && Date.now() - signups[ip].t < 60 * 60e3 ? signups[ip] : { n: 0, t: Date.now() };
+    s.n++; signups[ip] = s;
+    return send(res, 200, { token: sign(u.id) });
+  }
+
   const uid = verify((req.headers.authorization || '').slice(7));
   const me = db.users.find(u => u.id === uid);
   if (!me) return send(res, 401, { error: 'سجل دخولك أول' });
@@ -124,6 +174,25 @@ async function route(req, res, p, url, body) {
       ideas: db.ideas, chat: db.chat.slice(-150), news: db.news.slice(-100),
       settings: { launchDate: db.settings.launchDate }
     });
+  }
+
+  /* الملف الشخصي (لصاحب الحساب) */
+  if (m === 'POST' && p === '/api/profile') {
+    const name = clean(body.name, 40);
+    if (name) me.name = name;
+    if ('bio' in body) me.bio = clean(body.bio, 300);
+    if (body.avatar !== undefined) {
+      const a = imgOk(body.avatar, MAX_AVATAR);
+      if (a === false) return bad('الصورة الشخصية غير صالحة أو كبيرة');
+      me.avatar = a || '';
+    }
+    if (body.banner !== undefined) {
+      const b = imgOk(body.banner, MAX_BANNER);
+      if (b === false) return bad('البانر غير صالح أو كبير');
+      me.banner = b || '';
+    }
+    me.imgV = Date.now();
+    return ok();
   }
 
   /* المستخدمين */
@@ -278,6 +347,20 @@ async function route(req, res, p, url, body) {
   return bad('غير موجود', 404);
 }
 
+/* تقديم الصور (الصورة الشخصية والبانر) */
+function serveImg(res, id, kind) {
+  const u = db.users.find(x => x.id === id);
+  const data = u && u[kind];
+  const mt = data && data.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!mt) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, {
+    'Content-Type': mt[1],
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(Buffer.from(mt[2], 'base64'));
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -285,6 +368,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync(INDEX));
+    }
+    let im;
+    if (req.method === 'GET' && (im = p.match(/^\/img\/(\d+)\/(avatar|banner)$/))) {
+      return serveImg(res, +im[1], im[2]);
     }
     if (p.indexOf('/api/') !== 0) { res.writeHead(404); return res.end('not found'); }
     const body = req.method === 'GET' ? {} : await readBody(req);
