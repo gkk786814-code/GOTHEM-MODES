@@ -30,6 +30,7 @@ if (fs.existsSync(DATA)) {
 if (!db) db = { users: [], seq: 1 };
 db.secret = db.secret || crypto.randomBytes(32).toString('hex');
 db.urev = db.urev || 1;
+db.gchat = db.gchat || [];   /* الشات العام لكل مستخدمين الموقع */
 const nid = () => db.seq++;
 
 function flush() {
@@ -335,16 +336,17 @@ function teamRoute(req, res, me, t, sub, url, body) {
   /* المهام */
   if (m === 'POST' && sub === 'tasks') {
     if (!adminOnly()) return;
-    const title = clean(body.title, 120);
-    if (!title) return bad('اكتب عنوان المهمة');
+    /* titles: عدة مهام مرة وحدة (كل مهمة سطر) — وتبقى title القديمة تشتغل */
+    const titles = (Array.isArray(body.titles) ? body.titles : [body.title]).map(x => clean(x, 120)).filter(Boolean).slice(0, 30);
+    if (!titles.length) return bad('اكتب مهمة وحدة على الأقل');
     const date = /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : todayStr();
     const targets = body.assignee === 'all' ? memberUsers(t).map(u => u.id)
       : [...new Set((Array.isArray(body.assignees) ? body.assignees : [body.assignee]).map(Number))].filter(a => t.members[a]);
     if (!targets.length) return bad('اختر عضو على الأقل');
-    news(t, '🎯 مهمة جديدة: «' + title + '»');
-    targets.forEach(a => {
+    news(t, titles.length > 1 ? '🎯 نزلت ' + titles.length + ' مهام جديدة' : '🎯 مهمة جديدة: «' + titles[0] + '»');
+    targets.forEach(a => titles.forEach(title => {
       t.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, percent: 0 });
-    });
+    }));
     return ok();
   }
   if ((mm = sub.match(/^tasks\/(\d+)$/))) {
@@ -500,6 +502,27 @@ function route(req, res, p, url, body) {
     me.hash = hashPw(body.newPass);
     save();
     return send(res, 200, { ok: true });
+  }
+
+  /* الشات العام: كل مستخدمين الموقع */
+  if (p === '/api/gchat') {
+    if (m === 'GET') {
+      return send(res, 200, { msgs: db.gchat.slice(-100).map(g => {
+        const u = db.users.find(x => x.id === g.userId);
+        return { id: g.id, text: g.text, t: g.t, userId: g.userId, name: u ? u.name : 'عضو سابق', hasAvatar: !!(u && u.avatar), imgV: u ? u.imgV || 0 : 0 };
+      }) });
+    }
+    if (m === 'POST') {
+      const key = 'gchat|' + me.id;
+      if (limited(key, 15, 6e4)) return bad('بطّئ شوي، رسائل كثيرة', 429);
+      const text = clean(body.text, 300);
+      if (!text) return bad('الرسالة فاضية');
+      hit(key, 6e4);
+      db.gchat.push({ id: nid(), userId: me.id, text, t: Date.now() });
+      db.gchat = db.gchat.slice(-500);
+      save();
+      return send(res, 200, { ok: true });
+    }
   }
 
   /* إنشاء فريق: يبدأ الأسبوع فورًا */
