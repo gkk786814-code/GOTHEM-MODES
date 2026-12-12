@@ -246,12 +246,15 @@ async function doLogin() {
   if (!r.ok) { document.getElementById('lerr').textContent = d.error || 'خطأ'; return; }
   token = d.token; localStorage.setItem('token', token);
   document.getElementById('lerr').textContent = '';
+  localStorage.setItem('lastUser', val('lu').trim().toLowerCase());
   clear(['lp']);
   goHome();
   showApp(); await load();
 }
 
 function showLoginForm() {
+  var lastU = localStorage.getItem('lastUser');
+  if (lastU && !document.getElementById('lu').value) document.getElementById('lu').value = lastU;
   document.getElementById('signupBox').style.display = 'none';
   document.getElementById('appBox').style.display = 'none';
   document.getElementById('loginBox').style.display = 'block';
@@ -284,6 +287,7 @@ async function doSignup() {
   if (!r.ok) { errEl.textContent = d.error || 'خطأ'; return; }
   token = d.token; localStorage.setItem('token', token);
   signImg = { avatar: null, banner: null };
+  localStorage.setItem('lastUser', val('su_user').trim().toLowerCase());
   clear(['su_name', 'su_user', 'su_pass', 'su_bio']);
   document.getElementById('sp_avatar').style.backgroundImage = '';
   document.getElementById('sp_banner').style.backgroundImage = '';
@@ -497,9 +501,11 @@ var VIEWS = {
           return '<option value="' + r.id + '"' + (u.roleId === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>';
         }).join('');
         var canDel = u.id !== me.id && !u.primary && (!u.isAdmin || me.primary);
+        var canReset = u.id !== me.id && (me.primary || !u.isAdmin);
         return '<div class="news"><div class="row"><span>' + av(u, 28) + ' <b>' + esc(u.name) + '</b> <span class="muted">@' + esc(u.username) + '</span> ' + ownerTag(u) + '</span>' +
           '<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select style="width:auto;margin:0" onchange="setUserRole(' + u.id + ',this.value)">' + opts + '</select>' +
           (me.primary && !u.primary ? '<button class="sm gold" onclick="setOwner(' + u.id + ',' + (u.isAdmin ? 'false' : 'true') + ')">' + (u.isAdmin ? 'سحب شريك الأونر' : '🤝 اجعله شريك أونر') + '</button>' : '') +
+          (canReset ? '<button class="sm" onclick="resetPass(' + u.id + ')">🔑 باسورد جديد</button>' : '') +
           (canDel ? '<button class="sm danger" onclick="delUser(' + u.id + ')">حذف</button>' : '') + '</span></div></div>';
       }).join('') + '</div>';
   }
@@ -635,6 +641,12 @@ function setOwner(id, owner) {
   if (confirm(msg)) return act('/users/' + id + '/owner', 'POST', { owner: owner });
 }
 function delUser(id) { if (confirm('تحذف العضو ومهامه؟')) return act('/users/' + id, 'DELETE'); }
+async function resetPass(id) {
+  var np = prompt('اكتب الباسورد الجديد للعضو (4 حروف على الأقل):');
+  if (np === null) return;
+  await api('/users/' + id + '/reset', 'POST', { password: np });
+  alert('تم تغيير الباسورد. عطه العضو الباسورد الجديد.');
+}
 async function saveLaunch() {
   await act('/settings', 'PUT', { launchDate: new Date(val('ld')).getTime() });
   alert('تم حفظ الموعد');
