@@ -139,7 +139,7 @@ const pubUser = u => ({
   hasAvatar: !!u.avatar, hasBanner: !!u.banner, imgV: u.imgV || 0
 });
 const IMG_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
-const MAX_AVATAR = 200000, MAX_BANNER = 450000, MAX_GIF = 1000000;
+const MAX_AVATAR = 200000, MAX_BANNER = 450000, MAX_GIF = 5600000;   /* ~4MB ملف */
 /* null = ما فيه صورة، false = غير صالحة */
 /* gif مسموح للبانر بس (بدون ما ينضغط عشان يتحرك) */
 function imgOk(v, max, gif) {
@@ -174,7 +174,7 @@ function serveFile(req, res, file, type) {
 function readBody(req) {
   return new Promise((ok, no) => {
     let d = '';
-    req.on('data', c => { d += c; if (d.length > 1.7e6) { no(new Error('big')); req.destroy(); } });
+    req.on('data', c => { d += c; if (d.length > 6.8e6) { no(new Error('big')); req.destroy(); } });
     req.on('end', () => { try { ok((d && JSON.parse(d)) || {}); } catch (e) { ok({}); } });
     req.on('error', no);
   });
