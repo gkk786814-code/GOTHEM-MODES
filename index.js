@@ -100,7 +100,7 @@ async function pick(target, kind, input, previewId) {
   try {
     if (kind === 'banner' && f.type === 'image/gif') {
       /* GIF نرفعه زي ما هو عشان يبقى يتحرك */
-      if (f.size > 720000) { toast('الـ GIF كبير، الحد الأقصى 700KB', true); input.value = ''; return; }
+      if (f.size > 4000000) { toast('الـ GIF كبير، الحد الأقصى 4MB', true); input.value = ''; return; }
       target[kind] = await readData(f);
     } else target[kind] = await pickImg(f, d[0], d[1]);
   }
@@ -486,7 +486,7 @@ function profileForm(u) {
   return '<div class="card"><h3>✏️ تعديل ملفي</h3>' +
     '<div class="prev-ban" id="prev_banner" style="' + (editImg.banner ? 'background-image:url(' + editImg.banner + ')' : u.hasBanner ? 'background-image:url(' + img(u, 'banner') + ')' : '') + '"></div>' +
     '<div class="prev-av" id="prev_avatar" style="' + (editImg.avatar ? 'background-image:url(' + editImg.avatar + ')' : u.hasAvatar ? 'background-image:url(' + img(u, 'avatar') + ')' : '') + '"></div>' +
-    '<label class="fl">البانر (يدعم GIF متحرك حتى 700KB)</label><input type="file" accept="image/*" onchange="pick(editImg,\'banner\',this,\'prev_banner\')">' +
+    '<label class="fl">البانر (يدعم GIF متحرك حتى 4MB)</label><input type="file" accept="image/*" onchange="pick(editImg,\'banner\',this,\'prev_banner\')">' +
     '<label class="fl">الصورة الشخصية</label><input type="file" accept="image/*" onchange="pick(editImg,\'avatar\',this,\'prev_avatar\')">' +
     '<input id="pf_name" value="' + esc(u.name) + '" placeholder="الاسم الظاهر" maxlength="40">' +
     '<textarea id="pf_bio" placeholder="البايو" maxlength="300">' + esc(u.bio || '') + '</textarea>' +
