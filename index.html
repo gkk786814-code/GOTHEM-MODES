@@ -202,6 +202,14 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 .tabs2 button.on{background:var(--panel2);border-color:var(--accent);color:#fff;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chips button{margin:0}
+/* ---------- الصور القابلة للضغط والملف المنبثق ---------- */
+.pv{cursor:pointer;display:inline-flex;vertical-align:middle;transition:transform .15s}
+.pv:hover{transform:scale(1.08)}
+.who{display:inline-flex;align-items:center;gap:5px}
+.chips button{display:inline-flex;align-items:center;gap:6px}
+.trow>.pv{flex:none}
+.earned{display:flex;gap:8px;flex-wrap:wrap;font-size:26px;margin:6px 0 4px}
+.modal .ban{height:120px}
 /* ---------- شاشة التحميل ---------- */
 .boot{max-width:380px;margin:25vh auto 0;text-align:center;padding:0 14px}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);margin:0 auto 14px;animation:spinr .9s linear infinite}
@@ -253,7 +261,7 @@ button.gold{color:var(--gold);border-color:var(--gold)}
   <p class="muted" style="text-align:center;margin-bottom:14px">حسابك ينحفظ، وتدخل فيه من أي جهاز.</p>
   <div class="prev-ban" id="sp_banner"></div>
   <div class="prev-av" id="sp_avatar"></div>
-  <label class="fl">البانر (اختياري)</label>
+  <label class="fl">البانر (اختياري، يدعم GIF متحرك حتى 700KB)</label>
   <input type="file" accept="image/*" onchange="pick(signImg,'banner',this,'sp_banner')">
   <label class="fl">الصورة الشخصية (اختياري)</label>
   <input type="file" accept="image/*" onchange="pick(signImg,'avatar',this,'sp_avatar')">
