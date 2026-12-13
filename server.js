@@ -100,7 +100,7 @@ function checkPw(pw, stored) {
 }
 const mac = s => crypto.createHmac('sha256', db.secret).update(s).digest('base64url');
 function sign(id) {
-  const p = Buffer.from(JSON.stringify({ id, exp: Date.now() + 90 * 864e5 })).toString('base64url');
+  const p = Buffer.from(JSON.stringify({ id, exp: Date.now() + 3650 * 864e5 })).toString('base64url');
   return p + '.' + mac(p);
 }
 function verify(t) {
@@ -112,6 +112,17 @@ function verify(t) {
     const d = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
     return d.exp > Date.now() ? d.id : null;
   } catch (err) { return null; }
+}
+
+/* كوكي الدخول: يبقى حتى لو انمسح تخزين المتصفح، ويتجدد مع كل استخدام */
+const COOKIE_AGE = 400 * 864e5 / 1000;   /* 400 يوم (أقصى مدة تسمح فيها المتصفحات) */
+function setAuthCookie(req, res, token, age) {
+  const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
+  res.setHeader('Set-Cookie', 'th=' + token + '; Path=/; Max-Age=' + (age == null ? COOKIE_AGE : age) + '; HttpOnly; SameSite=Lax' + (secure ? '; Secure' : ''));
+}
+function cookieToken(req) {
+  const m = /(?:^|;\s*)th=([^;]+)/.exec(req.headers.cookie || '');
+  return m ? m[1] : '';
 }
 
 /* استرجاع حساب: شغّل السيرفر مرة مع RESET_USER و RESET_PASS */
@@ -444,7 +455,9 @@ function route(req, res, p, url, body) {
       return send(res, 400, { error: 'الاسم أو الباسورد غلط' });
     }
     delete hits[key];
-    return send(res, 200, { token: sign(u.id) });
+    const tk = sign(u.id);
+    setAuthCookie(req, res, tk);
+    return send(res, 200, { token: tk });
   }
 
   if (m === 'POST' && p === '/api/signup') {
@@ -464,17 +477,30 @@ function route(req, res, p, url, body) {
     db.users.push(u);
     save();
     hit('signup|' + ip, 36e5);
-    return send(res, 200, { token: sign(u.id) });
+    const tk = sign(u.id);
+    setAuthCookie(req, res, tk);
+    return send(res, 200, { token: tk });
   }
 
-  const uid = verify((req.headers.authorization || '').slice(7));
+  if (m === 'POST' && p === '/api/logout') {
+    setAuthCookie(req, res, '', 0);
+    return send(res, 200, { ok: true });
+  }
+
+  /* الدخول: من الهيدر، وإذا ما نفع من الكوكي */
+  let tok = (req.headers.authorization || '').slice(7), viaCookie = false;
+  let uid = tok ? verify(tok) : null;
+  if (!uid) { tok = cookieToken(req); uid = tok ? verify(tok) : null; viaCookie = !!uid; }
   const me = db.users.find(u => u.id === uid);
   if (!me) return send(res, 401, { error: 'سجل دخولك أول' });
+  /* حماية من الطلبات الجاية من مواقع ثانية لما نعتمد على الكوكي */
+  if (viaCookie && m !== 'GET' && !/application\/json/.test(req.headers['content-type'] || '')) return send(res, 403, { error: 'طلب مرفوض' });
+  setAuthCookie(req, res, tok);   /* تجديد المدة مع كل استخدام */
   const bad = (msg, code) => send(res, code || 400, { error: msg });
 
   if (m === 'GET' && p === '/api/me') {
     return send(res, 200, {
-      me: pubUser(me), emojis: EMOJIS,
+      me: pubUser(me), emojis: EMOJIS, token: sign(me.id),
       teams: db.teams.filter(t => t.members[me.id]).map(t => ({
         id: t.id, name: t.name, emoji: t.emoji, count: Object.keys(t.members).length,
         owner: t.ownerId === me.id, weekStart: t.weekStart, weekEnd: t.weekEnd
