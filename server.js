@@ -13,7 +13,7 @@ const DATA = path.join(process.env.DATA_DIR || __dirname, 'data.json');
 const FILES = {
   '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'],
   '/index.js': ['index.js', 'text/javascript'],
-  '/gotham_1.mp4': ['gotham_1.mp4', 'video/mp4'], '/gotham_city.mp4': ['gotham_city.mp4', 'video/mp4'],
+  '/gotham_1.gif': ['gotham_1.gif', 'image/gif'], '/gotham_city.gif': ['gotham_city.gif', 'image/gif'],
   '/gotham_1.jpg': ['gotham_1.jpg', 'image/jpeg'], '/gotham_city.jpg': ['gotham_city.jpg', 'image/jpeg']
 };
 const WEEK = 7 * 864e5;
@@ -184,7 +184,7 @@ function reply(res, code, headers, data) {
 function send(res, code, obj) {
   reply(res, code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, Buffer.from(JSON.stringify(obj)));
 }
-/* الملفات النصية تنضغط مرة وحدة وتنحفظ بالذاكرة، والصور والفيديو تنرسل بالتدفق مع دعم Range (ضروري للفيديو بالجوال) */
+/* الملفات النصية تنضغط مرة وحدة وتنحفظ بالذاكرة، والصور تنرسل بالتدفق. الـ GIF ينحفظ بالمتصفح سنة: لو غيرته غيّر رقم ?v= */
 const fileCache = {};
 function serveFile(req, res, file, type) {
   const full = path.join(__dirname, file);
@@ -192,7 +192,7 @@ function serveFile(req, res, file, type) {
   const tag = '"' + st.size + '-' + Math.round(st.mtimeMs) + '"';
   const bin = type.indexOf('text/') !== 0;
   const headers = bin
-    ? { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', ETag: tag, 'Accept-Ranges': 'bytes' }
+    ? { 'Content-Type': type, 'Cache-Control': type === 'image/gif' ? 'public, max-age=31536000, immutable' : 'public, max-age=86400', ETag: tag, 'Accept-Ranges': 'bytes' }
     : { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', ETag: tag, Vary: 'Accept-Encoding' };
   if (req.headers['if-none-match'] === tag) { res.writeHead(304, headers); return res.end(); }
   if (bin) {
