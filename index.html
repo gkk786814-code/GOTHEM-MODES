@@ -15,7 +15,8 @@ body{background:var(--bg);color:var(--text);font-family:'Tajawal',system-ui,sans
 a{color:var(--accent)}
 
 /* ---------- الخلفية (ثابتة وخفيفة + نقاط قليلة تتحرك) ---------- */
-body::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(3,7,9,.5),rgba(3,7,9,.8)),url(/gotham_city.gif) center top/cover no-repeat,#060b0d}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(3,7,9,.5),rgba(3,7,9,.8))}
+#bgv{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:center top;z-index:-3;pointer-events:none;background:#060b0d}
 .dots{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 .dots i{position:absolute;bottom:-8px;width:5px;height:5px;border-radius:50%;background:#e2a64f;opacity:.35;animation:rise-dot 18s linear infinite}
 .dots i:nth-child(1){left:8%}.dots i:nth-child(2){left:22%;animation-delay:-5s;animation-duration:23s}.dots i:nth-child(3){left:37%;animation-delay:-11s}
@@ -234,19 +235,31 @@ button.gold{color:var(--gold);border-color:var(--gold)}
 .badge small{font-size:11px;color:var(--muted)}
 @media (max-width:420px){.badges{grid-template-columns:repeat(3,1fr)}}
 
+/* ---------- الرسمات اللي بدل الإيموجي ---------- */
+.ei{width:1.15em;height:1.15em;vertical-align:-.22em;display:inline-block;flex:none;overflow:visible}
+.ei text{pointer-events:none}
+.logo .ei,.rocket .ei,.bigicon .ei,.choice .ic .ei{filter:drop-shadow(0 4px 10px rgba(226,166,79,.35))}
+.emojis button .ei{width:1em;height:1em;vertical-align:middle}
 /* ---------- ثيم جوثم ---------- */
-header{background:rgba(5,10,12,.82);backdrop-filter:blur(8px)}
-.topnav{background:rgba(5,10,12,.78);backdrop-filter:blur(8px)}
-.card{background:rgba(9,17,20,.74);backdrop-filter:blur(7px);background-image:linear-gradient(180deg,rgba(255,255,255,.035),transparent 40%)}
+header{background:rgba(5,10,12,.94)}
+.topnav{background:rgba(5,10,12,.92)}
+.card{background:rgba(9,17,20,.84);background-image:linear-gradient(180deg,rgba(255,255,255,.035),transparent 40%)}
 .card .card{background:var(--panel2)}
 .modal .box,.sheet .sp{background:rgba(8,15,18,.96)}
 .brand{font-weight:900;letter-spacing:6px;font-size:34px;color:#e9dcc4;text-shadow:0 2px 18px rgba(226,166,79,.45)}
 .brand small{display:block;font-size:13px;letter-spacing:9px;color:var(--accent);font-weight:700}
-.gimg{height:190px;margin:-16px -16px 14px;border-radius:18px 18px 0 0;background:linear-gradient(180deg,transparent 55%,rgba(9,17,20,.95)),url(/gotham_1.gif) center 14%/cover no-repeat}
+.gimg{position:relative;overflow:hidden;height:190px;margin:-16px -16px 14px;border-radius:18px 18px 0 0}
+.gimg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(9,17,20,.95))}
+.gimg .vbg{object-position:center 14%}
+.vbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#bgv.vbg{position:fixed}
 .login.wide .gimg{display:none}
 .login .brand{margin-top:-30px;position:relative}
 .welcome{position:relative;overflow:hidden;border-radius:28px;border:1px solid var(--line);padding:46px 16px 34px;margin-bottom:20px;
-  background:linear-gradient(180deg,rgba(3,7,9,.25),rgba(3,7,9,.78)),url(/gotham_1.gif) center 42%/cover no-repeat;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+  background:#060b0d;box-shadow:0 18px 50px rgba(0,0,0,.6)}
+.welcome::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(3,7,9,.25),rgba(3,7,9,.78))}
+.welcome>.vbg{z-index:0;object-position:center 42%}
+.welcome>:not(.vbg){z-index:2}
 .welcome>*{position:relative;z-index:1}
 .welcome .rocket{filter:drop-shadow(0 10px 26px rgba(226,166,79,.7))}
 .welcome h2{background:linear-gradient(100deg,#ffffff,#e9dcc4 50%,#e2a64f);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -261,13 +274,14 @@ header{background:rgba(5,10,12,.82);backdrop-filter:blur(8px)}
 .team{background-image:radial-gradient(circle at 100% 0,rgba(226,166,79,.14),transparent 60%),url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2060%2060%27%3E%3Ccircle%20cx%3D%2730%27%20cy%3D%2730%27%20r%3D%271.6%27%20fill%3D%27%23e2a64f%27%20opacity%3D%27.3%27%2F%3E%3C%2Fsvg%3E");background-size:auto,30px 30px}
 .team .em{display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:16px;font-size:30px;flex:none;
   background:linear-gradient(135deg,rgba(226,166,79,.25),rgba(79,154,163,.25));border:1px solid var(--line)}
-.hero{position:relative;overflow:hidden;background-image:linear-gradient(270deg,rgba(3,7,9,.9),rgba(3,7,9,.45)),url(/gotham_city.gif);background-size:cover;background-position:center}
+.hero{position:relative;overflow:hidden;background-image:linear-gradient(270deg,rgba(3,7,9,.9),rgba(3,7,9,.3))}
 .hero>*{position:relative}
 .hero .av{box-shadow:0 0 0 3px rgba(226,166,79,.45),0 8px 22px rgba(0,0,0,.5)}
 .login .bigicon{filter:drop-shadow(0 8px 22px rgba(226,166,79,.55))}
 </style>
 </head>
 <body>
+<video id="bgv" class="vbg" muted loop playsinline autoplay preload="auto" poster="/gotham_city.jpg" aria-hidden="true"><source src="/gotham_city.mp4" type="video/mp4"></video>
 <div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <div id="toast"></div>
 
@@ -276,7 +290,7 @@ header{background:rgba(5,10,12,.82);backdrop-filter:blur(8px)}
 <div class="wrapx">
 <!-- دخول -->
 <div id="loginBox" class="login card" style="display:none">
-  <div class="gimg"></div>
+  <div class="gimg"><video class="vbg" muted loop playsinline preload="metadata" poster="/gotham_1.jpg" aria-hidden="true"><source src="/gotham_1.mp4" type="video/mp4"></video></div>
   <h1 class="brand">جوثم <small>GOTHAM</small></h1>
   <p class="muted" style="text-align:center;margin-bottom:14px">سجل دخولك، أنشئ فريقك، وابدأ الأسبوع.</p>
   <form onsubmit="doLogin(event)">
