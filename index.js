@@ -10,7 +10,7 @@ var HOME = null, S = null, me = null;
 var teamId = +store.get('teamId') || 0;
 var tab = store.get('tab') || 'dash';
 var panel = 'tasks', picked = {}, openMember = 0, boardMode = 'week';
-var viewUser = null, moreOpen = false, lastView = '', lastMsg = 0, newEmoji = '🚀';
+var viewUser = null, moreOpen = false, lastView = '', lastMsg = 0, newEmoji = '🦇';
 var signImg = {}, editImg = {}, GC = null;
 
 function $(s) { return document.querySelector(s); }
@@ -36,7 +36,7 @@ function toast(msg, isBad) {
   setTimeout(function () { d.remove(); }, 3300);
 }
 function confetti() {
-  var colors = ['#6cb6ff', '#a98bff', '#4fd1a1', '#ffd166', '#ff7384'];
+  var colors = ['#e2a64f', '#4f9aa3', '#4fd1a1', '#ffd166', '#ff7384'];
   for (var i = 0; i < 36; i++) {
     var c = document.createElement('i');
     c.className = 'confetti';
@@ -272,15 +272,15 @@ function emojiPicker(current, fn) {
     return '<button type="button" class="' + (e === current ? 'on' : '') + '" onclick="' + fn + '(\'' + e + '\',this)">' + e + '</button>';
   }).join('') + '</div>';
 }
-var HOME_EMOJIS = ['🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
+var HOME_EMOJIS = ['🦇', '🃏', '🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
 function chooseEmoji(e, btn) {
   newEmoji = e;
   btn.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.remove('on'); });
   btn.classList.add('on');
 }
 function showCreate() {
-  newEmoji = '🚀';
-  modal('<div class="bigicon"><span>🚀</span></div><h3 style="text-align:center">إنشاء فريق</h3>' +
+  newEmoji = '🦇';
+  modal('<div class="bigicon"><span>🦇</span></div><h3 style="text-align:center">إنشاء فريق</h3>' +
     '<p class="muted" style="margin-bottom:10px;text-align:center">أول ما تنشئه يبدأ أسبوع الفريق (7 أيام).</p>' +
     '<form onsubmit="createTeam(event)"><input id="tm_name" placeholder="اسم الفريق" maxlength="40" autofocus>' +
     '<label class="fl">شعار الفريق</label>' + emojiPicker(newEmoji, 'chooseEmoji') +
@@ -376,7 +376,7 @@ function render() {
   byId('head').innerHTML = S ?
     '<button class="sm" onclick="goHome()">→ فرقي</button><h1><span class="logo">' + S.team.emoji + '</span> ' + esc(S.team.name) + '</h1>' +
     '<span class="sp1"></span>' + avc(me, 30) + '<button class="sm" onclick="logout()">خروج</button>' :
-    '<h1><span class="logo">🛠️</span> موقع الفريق</h1><span class="sp1"></span><button class="sm" onclick="showMe()">' + esc(me.name) + ' ⚙️</button><button class="sm" onclick="logout()">خروج</button>';
+    '<h1><span class="logo">🦇</span> جوثم</h1><span class="sp1"></span><button class="sm" onclick="showMe()">' + esc(me.name) + ' ⚙️</button><button class="sm" onclick="logout()">خروج</button>';
 
   /* نحفظ اللي كتبه المستخدم قبل إعادة الرسم */
   var view = byId('view'), key = S ? teamId + '/' + tab + '/' + (viewUser || '') + (tab === 'panel' ? panel : '') : 'home';
@@ -476,7 +476,7 @@ function toggleMember(id) { openMember = openMember === id ? 0 : id; render(); }
 
 function weekCard() {
   return '<div class="card"><h3>⏳ أسبوع الفريق</h3><div class="week">' +
-    '<div class="ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="grad"><stop offset="0" stop-color="#6cb6ff"/><stop offset="1" stop-color="#a98bff"/></linearGradient></defs>' +
+    '<div class="ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="grad"><stop offset="0" stop-color="#e2a64f"/><stop offset="1" stop-color="#4f9aa3"/></linearGradient></defs>' +
     '<circle class="bg" cx="60" cy="60" r="52"/><circle class="fg" id="ringfg" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>' +
     '<div><b id="daynum"></b><span class="muted" id="daylbl"></span></div></div>' +
     '<div class="wk"><div id="cd" class="cd"></div><div class="days" id="days"></div></div></div>' +
@@ -499,7 +499,7 @@ function profileForm(u) {
 
 function homeView() {
   var teams = HOME.teams;
-  return '<div class="welcome"><div class="rocket">🚀</div><h2>هلا ' + esc(me.name) + '، وش ناوي تسوي؟</h2>' +
+  return '<div class="welcome"><div class="rocket">🦇</div><h2>هلا ' + esc(me.name) + '، وش ناوي تسوي؟</h2>' +
     '<p class="muted">أنشئ فريقك أو ادخل فريق موجود</p></div>' +
     '<div class="choices">' +
     '<button class="choice" onclick="showCreate()"><span class="ic">✨</span><b>إنشاء فريق</b><span class="muted">سوّ فريقك ويبدأ أسبوعكم على طول</span></button>' +
