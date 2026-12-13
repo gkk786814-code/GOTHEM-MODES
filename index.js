@@ -59,6 +59,11 @@ function av(u, s) {
   return '<span class="av" style="' + st + '">' + esc(((u && u.name) || '?').charAt(0)) + '</span>';
 }
 
+/* صورة تفتح ملف صاحبها بالضغط */
+function avc(u, s) {
+  return '<span class="pv" onclick="event.stopPropagation();showProfile(' + ((u && u.id) || 0) + ')">' + av(u, s) + '</span>';
+}
+
 /* تصغير الصورة وقصّها قبل الرفع */
 function pickImg(file, w, h) {
   return new Promise(function (res, rej) {
@@ -81,10 +86,24 @@ function pickImg(file, w, h) {
     fr.readAsDataURL(file);
   });
 }
+function readData(file) {
+  return new Promise(function (res, rej) {
+    var fr = new FileReader();
+    fr.onload = function () { res(fr.result); };
+    fr.onerror = rej;
+    fr.readAsDataURL(file);
+  });
+}
 async function pick(target, kind, input, previewId) {
   var f = input.files[0]; if (!f) return;
   var d = kind === 'avatar' ? [160, 160] : [640, 214];
-  try { target[kind] = await pickImg(f, d[0], d[1]); }
+  try {
+    if (kind === 'banner' && f.type === 'image/gif') {
+      /* GIF نرفعه زي ما هو عشان يبقى يتحرك */
+      if (f.size > 720000) { toast('الـ GIF كبير، الحد الأقصى 700KB', true); input.value = ''; return; }
+      target[kind] = await readData(f);
+    } else target[kind] = await pickImg(f, d[0], d[1]);
+  }
   catch (e) { toast('ما قدرت أفتح الصورة، جرب صورة ثانية', true); return; }
   if (byId(previewId)) byId(previewId).style.backgroundImage = 'url(' + target[kind] + ')';
 }
@@ -356,7 +375,7 @@ function render() {
   }
   byId('head').innerHTML = S ?
     '<button class="sm" onclick="goHome()">→ فرقي</button><h1><span class="logo">' + S.team.emoji + '</span> ' + esc(S.team.name) + '</h1>' +
-    '<span class="sp1"></span>' + av(me, 30) + '<button class="sm" onclick="logout()">خروج</button>' :
+    '<span class="sp1"></span>' + avc(me, 30) + '<button class="sm" onclick="logout()">خروج</button>' :
     '<h1><span class="logo">🛠️</span> موقع الفريق</h1><span class="sp1"></span><button class="sm" onclick="showMe()">' + esc(me.name) + ' ⚙️</button><button class="sm" onclick="logout()">خروج</button>';
 
   /* نحفظ اللي كتبه المستخدم قبل إعادة الرسم */
@@ -416,12 +435,15 @@ function newsItem(n) { return '<div class="news">' + esc(n.text) + ' <span class
 /* سطر مهمة: مربع يضغط عليه العضو لما يخلصها */
 function taskRow(t) {
   var mineT = t.assignee === me.id, can = mineT || me.isAdmin, done = t.percent === 100;
+  var giver = t.by && t.by !== t.assignee && findUser(t.by);
   return '<div class="trow ' + (done ? 'done' : '') + '">' +
     (can ? '<button class="chk ' + (done ? 'on' : '') + '" onclick="toggleTask(' + t.id + ')" aria-label="تم">' + (done ? '✓' : '') + '</button>'
       : '<span class="chk dis">' + (done ? '✓' : '') + '</span>') +
+    (mineT ? '' : avc(findUser(t.assignee) || { id: t.assignee }, 32)) +
     '<div class="grow"><b>' + esc(t.title) + '</b>' + (t.tpl ? ' <span class="tag">🔁 يومي</span>' : '') + (t.self ? ' <span class="tag">✋ سجّلها بنفسه</span>' : '') +
     (t.desc ? '<div class="muted">' + esc(t.desc) + '</div>' : '') +
-    '<span class="muted">' + (mineT ? '' : esc(uname(t.assignee)) + ' · ') + t.date + '</span></div>' +
+    '<span class="muted">' + (mineT ? '' : esc(uname(t.assignee)) + ' · ') + t.date + '</span>' +
+    (giver ? ' <span class="who muted">· من ' + avc(giver, 20) + esc(giver.name) + '</span>' : '') + '</div>' +
     (me.isAdmin ? '<button class="sm danger" onclick="delTask(' + t.id + ')">حذف</button>' : '') + '</div>';
 }
 function toggleTask(id) {
@@ -441,7 +463,7 @@ function champs(list) {
     var best = Math.max.apply(null, list.map(function (x) { return x[key]; }));
     var win = best > 0 ? list.filter(function (x) { return x[key] === best; }) : [];
     return '<div class="champ"><div class="cup">' + cup + '</div><span class="muted">' + title + '</span>' +
-      (win.length ? '<div>' + av(win[0].u, 46) + '</div><b>' + win.map(function (x) { return esc(x.u.name); }).join('، ') + '</b><span class="tag">' + text(best) + '</span>' :
+      (win.length ? '<div>' + avc(win[0].u, 46) + '</div><b>' + win.map(function (x) { return esc(x.u.name); }).join('، ') + '</b><span class="tag">' + text(best) + '</span>' :
         '<b>لسا ما فيه</b>') + '</div>';
   }
   return '<div class="champs">' + card('🏆', 'أكثر واحد خلص مهام', 'done', function (n) { return n + ' مهمة'; }) +
@@ -464,7 +486,7 @@ function profileForm(u) {
   return '<div class="card"><h3>✏️ تعديل ملفي</h3>' +
     '<div class="prev-ban" id="prev_banner" style="' + (editImg.banner ? 'background-image:url(' + editImg.banner + ')' : u.hasBanner ? 'background-image:url(' + img(u, 'banner') + ')' : '') + '"></div>' +
     '<div class="prev-av" id="prev_avatar" style="' + (editImg.avatar ? 'background-image:url(' + editImg.avatar + ')' : u.hasAvatar ? 'background-image:url(' + img(u, 'avatar') + ')' : '') + '"></div>' +
-    '<label class="fl">البانر</label><input type="file" accept="image/*" onchange="pick(editImg,\'banner\',this,\'prev_banner\')">' +
+    '<label class="fl">البانر (يدعم GIF متحرك حتى 700KB)</label><input type="file" accept="image/*" onchange="pick(editImg,\'banner\',this,\'prev_banner\')">' +
     '<label class="fl">الصورة الشخصية</label><input type="file" accept="image/*" onchange="pick(editImg,\'avatar\',this,\'prev_avatar\')">' +
     '<input id="pf_name" value="' + esc(u.name) + '" placeholder="الاسم الظاهر" maxlength="40">' +
     '<textarea id="pf_bio" placeholder="البايو" maxlength="300">' + esc(u.bio || '') + '</textarea>' +
@@ -502,7 +524,7 @@ function achievements(ts) {
     ['👑', '50 مهمة', n >= 50], ['📅', 'يومين ورا بعض', streak >= 2], ['⚡', '5 أيام ورا بعض', streak >= 5],
     ['💯', 'كل مهامه 100%', ts.length >= 3 && n === ts.length]
   ];
-  return { streak: streak, html: '<div class="badges">' + list.map(function (b) {
+  return { streak: streak, earned: list.filter(function (b) { return b[2]; }), html: '<div class="badges">' + list.map(function (b) {
     return '<div class="badge ' + (b[2] ? 'on' : '') + '" title="' + b[1] + '"><span>' + b[0] + '</span><small>' + b[1] + '</small></div>';
   }).join('') + '</div>' };
 }
@@ -535,7 +557,7 @@ var VIEWS = {
   dash: function () {
     var p = pct(S.tasks), done = S.tasks.filter(function (t) { return t.percent === 100; }).length;
     var left = S.tasks.filter(function (t) { return t.assignee === me.id && t.percent < 100; }).length;
-    return '<div class="card hero">' + av(me, 56) + '<div><h2>أهلًا ' + esc(me.name) + ' <span class="wave">👋</span></h2><span class="tag">' + esc(rname(me.roleId)) + '</span> ' + ownerTag(me) + '</div></div>' +
+    return '<div class="card hero">' + avc(me, 56) + '<div><h2>أهلًا ' + esc(me.name) + ' <span class="wave">👋</span></h2><span class="tag">' + esc(rname(me.roleId)) + '</span> ' + ownerTag(me) + '</div></div>' +
       '<div class="card invite"><span>🎯 ' + (left ? 'باقي عليك <b>' + left + '</b> مهمة' : 'ما عليك مهام 👌') + '</span><button class="sm on" onclick="setTab(\'mine\')">افتح مهامي</button></div>' +
       weekCard() +
       '<div class="card"><h3>🌟 أبطال الأسبوع</h3>' + champs(ranking(true)) + '</div>' +
@@ -562,7 +584,7 @@ var VIEWS = {
       '<button class="' + (boardMode === 'all' ? 'on' : '') + '" onclick="setBoard(\'all\')">كل الوقت</button></div>' +
       '<div class="card">' + champs(list) + '</div>' +
       '<div class="card"><h3>👥 الأعضاء (' + list.length + ')</h3>' + list.map(function (x, i) {
-        return '<div class="member" onclick="openProfile(' + x.u.id + ')"><span class="rank">' + (x.done && medals[i] ? medals[i] : i + 1) + '</span>' + av(x.u, 40) +
+        return '<div class="member" onclick="openProfile(' + x.u.id + ')"><span class="rank">' + (x.done && medals[i] ? medals[i] : i + 1) + '</span>' + avc(x.u, 40) +
           '<div class="grow"><b>' + esc(x.u.name) + '</b> ' + ownerTag(x.u) + bar(x.p) + '<span class="muted">خلص ' + x.done + ' من ' + x.n + ' مهمة</span></div></div>';
       }).join('') + '</div>';
   },
@@ -584,7 +606,7 @@ var VIEWS = {
     return '<div class="card"><h3>🆘 شات المساعدة</h3><p class="muted" style="margin-bottom:8px">اكتب سؤالك والفريق يرد عليك.</p><div class="msgs" id="msgs">' +
       (S.chat.map(function (m) {
         return '<div class="msg ' + (m.userId === me.id ? 'me ' : '') + (lastMsg && m.id > lastMsg ? 'fresh' : '') + '">' +
-          '<span onclick="openProfile(' + m.userId + ')" style="cursor:pointer">' + av(findUser(m.userId), 30) + '</span>' +
+          avc(findUser(m.userId) || { id: m.userId }, 30) +
           '<div class="mb"><small>' + esc(uname(m.userId)) + ' · ' + when(m.t) + '</small>' + esc(m.text) + '</div></div>';
       }).join('') || '<p class="muted">ما فيه رسائل.</p>') + '</div>' +
       '<input id="chat_text" placeholder="اكتب رسالتك..." maxlength="500" onkeydown="if(event.key===\'Enter\')sendChat()"><button class="b" onclick="sendChat()">إرسال</button></div>';
@@ -594,7 +616,7 @@ var VIEWS = {
     if (!GC) { loadG(); return '<div class="card"><h3>🌍 الشات العام</h3><p class="muted">جاري التحميل...</p></div>'; }
     return '<div class="card"><h3>🌍 الشات العام</h3><p class="muted" style="margin-bottom:8px">شات مفتوح لكل مستخدمين الموقع، مو بس فريقك.</p><div class="msgs" id="msgs">' +
       (GC.map(function (m) {
-        return '<div class="msg ' + (m.userId === me.id ? 'me' : '') + '">' + av({ id: m.userId, name: m.name, hasAvatar: m.hasAvatar, imgV: m.imgV }, 30) +
+        return '<div class="msg ' + (m.userId === me.id ? 'me' : '') + '">' + avc({ id: m.userId, name: m.name, hasAvatar: m.hasAvatar, imgV: m.imgV }, 30) +
           '<div class="mb"><small>' + esc(m.name) + ' · ' + when(m.t) + '</small>' + esc(m.text) + '</div></div>';
       }).join('') || '<p class="muted">ما فيه رسائل، ابدأ أنت.</p>') + '</div>' +
       '<input id="g_text" placeholder="اكتب للجميع..." maxlength="300" onkeydown="if(event.key===\'Enter\')sendG()"><button class="b" onclick="sendG()">إرسال</button></div>';
@@ -648,7 +670,7 @@ var VIEWS = {
       var ids = Object.keys(picked).filter(findById);
       return head + '<div class="card"><h3>➕ إعطاء مهام لعضو</h3><label class="fl">1) اختر العضو (أو أكثر)</label><div class="chips">' +
         '<button class="sm ' + (ids.length ? '' : 'on') + '" onclick="togglePick(0)">الكل</button>' +
-        S.users.map(function (u) { return '<button class="sm ' + (picked[u.id] ? 'on' : '') + '" onclick="togglePick(' + u.id + ')">' + (picked[u.id] ? '✓ ' : '') + esc(u.name) + '</button>'; }).join('') +
+        S.users.map(function (u) { return '<button class="sm ' + (picked[u.id] ? 'on' : '') + '" onclick="togglePick(' + u.id + ')">' + av(u, 20) + ' ' + (picked[u.id] ? '✓ ' : '') + esc(u.name) + '</button>'; }).join('') +
         '</div><label class="fl">2) اكتب مهامه، كل مهمة في سطر</label><textarea id="nt_list" rows="5" placeholder="مثال:&#10;صمم الشعار&#10;اكتب النص&#10;راجع الأخطاء"></textarea>' +
         '<label class="fl">3) التاريخ</label><input id="nt_date" type="date" value="' + today() + '">' +
         '<p class="muted" style="margin-bottom:8px">نسبة إنجازه تنحسب من عدد المهام (مثلًا 5 مهام وخلص وحدة = 20%).</p>' +
@@ -659,7 +681,7 @@ var VIEWS = {
         '<div class="card"><h3>📋 مهام الأعضاء</h3><p class="muted">اضغط على العضو تشوف مهامه.</p>' + ranking(false).map(function (x) {
           var open = openMember === x.u.id;
           var ts = open ? S.tasks.filter(function (t) { return t.assignee === x.u.id; }).sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 30) : [];
-          return '<div class="member" onclick="toggleMember(' + x.u.id + ')">' + av(x.u, 34) + '<div class="grow"><b>' + esc(x.u.name) + '</b> <span class="muted">' + x.done + '/' + x.n + '</span>' + bar(x.p) + '</div><span>' + (open ? '▲' : '▼') + '</span></div>' +
+          return '<div class="member" onclick="toggleMember(' + x.u.id + ')">' + avc(x.u, 34) + '<div class="grow"><b>' + esc(x.u.name) + '</b> <span class="muted">' + x.done + '/' + x.n + '</span>' + bar(x.p) + '</div><span>' + (open ? '▲' : '▼') + '</span></div>' +
             (open ? ts.map(taskRow).join('') || '<p class="muted">ما عنده مهام.</p>' : '');
         }).join('') + '</div>';
     }
@@ -690,7 +712,29 @@ var VIEWS = {
 /* ---------- الأفعال ---------- */
 function setTab(k) { tab = k; if (k === 'general') loadG(); moreOpen = false; if (k !== 'profile') viewUser = null; store.set('tab', k); render(); window.scrollTo(0, 0); }
 function toggleMore() { moreOpen = !moreOpen; renderNav(); }
-function openProfile(id) { viewUser = id; setTab('profile'); }
+function openProfile(id) { showProfile(id); }
+function fullProfile(id) { closeModal(); viewUser = id; setTab('profile'); }
+function showProfile(id) {
+  if (!id) return;
+  var u = S && findUser(id);
+  if (u) return profileModal(u, true);
+  api('/users/' + id).then(function (d) { profileModal(d.user, false); }).catch(function () {});
+}
+function profileModal(u, inTeam) {
+  var more = '';
+  if (inTeam) {
+    var ts = S.tasks.filter(function (t) { return t.assignee === u.id; }), ac = achievements(ts);
+    var done = ts.filter(function (t) { return t.percent === 100; }).length;
+    more = '<div class="stats" style="margin-top:12px"><div><b>' + ts.length + '</b><span class="muted">مهمة</span></div><div><b>' + done +
+      '</b><span class="muted">منجزة</span></div><div><b>' + ac.streak + '🔥</b><span class="muted">أيام ورا بعض</span></div></div>' + bar(pct(ts)) +
+      (ac.earned.length ? '<div class="earned">' + ac.earned.map(function (b) { return '<span title="' + b[1] + '">' + b[0] + '</span>'; }).join('') + '</div>' : '') +
+      '<button class="b w" style="margin-top:8px" onclick="fullProfile(' + u.id + ')">الملف الكامل</button>';
+  }
+  modal('<div class="ban"' + (u.hasBanner ? ' style="background-image:url(' + img(u, 'banner') + ')"' : '') + '></div><div class="pav">' + av(u, 88) + '</div>' +
+    '<h3 style="margin-top:6px">' + esc(u.name) + (inTeam ? ' <span class="tag">' + esc(rname(u.roleId)) + '</span> ' + ownerTag(u) : '') + '</h3>' +
+    '<p class="muted">@' + esc(u.username) + '</p>' + (u.bio ? '<p class="bio">' + esc(u.bio) + '</p>' : '') + more +
+    '<button class="sm" style="margin-top:10px" onclick="closeModal()">إغلاق</button>');
+}
 function setViewUser(v) { viewUser = +v; editImg = {}; render(); }
 function quiet(p) { return p.catch(function () {}); }
 
