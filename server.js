@@ -1,5 +1,5 @@
 'use strict';
-/* موقع الفريق — نسخة الفِرَق. بدون أي مكتبات خارجية (Node فقط) */
+/* جوثم GOTHAM — نسخة الفِرَق. بدون أي مكتبات خارجية (Node فقط) */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -12,10 +12,11 @@ const DATA = path.join(process.env.DATA_DIR || __dirname, 'data.json');
 /* الملفات المسموح تنعرض فقط (data.json ما ينعرض أبد) */
 const FILES = {
   '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'],
-  '/index.js': ['index.js', 'text/javascript']
+  '/index.js': ['index.js', 'text/javascript'],
+  '/gotham_1.gif': ['gotham_1.gif', 'image/gif'], '/gotham_city.gif': ['gotham_city.gif', 'image/gif']
 };
 const WEEK = 7 * 864e5;
-const EMOJIS = ['🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
+const EMOJIS = ['🦇', '🃏', '🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
 
 /* ---------- التخزين ---------- */
 let db = null;
@@ -167,6 +168,12 @@ function serveFile(req, res, file, type) {
   const full = path.join(__dirname, file);
   const st = fs.statSync(full);
   const tag = '"' + st.size + '-' + Math.round(st.mtimeMs) + '"';
+  if (type.indexOf('image/') === 0) {          /* الصور: بدون ضغط، وتنكاش يوم كامل */
+    const ih = { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', ETag: tag };
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, ih); return res.end(); }
+    res.writeHead(200, ih);
+    return res.end(fs.readFileSync(full));
+  }
   const headers = { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', ETag: tag };
   if (req.headers['if-none-match'] === tag) { res.writeHead(304, headers); return res.end(); }
   reply(res, 200, headers, fs.readFileSync(full));
