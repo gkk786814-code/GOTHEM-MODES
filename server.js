@@ -13,7 +13,8 @@ const DATA = path.join(process.env.DATA_DIR || __dirname, 'data.json');
 const FILES = {
   '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'],
   '/index.js': ['index.js', 'text/javascript'],
-  '/gotham_1.gif': ['gotham_1.gif', 'image/gif'], '/gotham_city.gif': ['gotham_city.gif', 'image/gif']
+  '/gotham_1.mp4': ['gotham_1.mp4', 'video/mp4'], '/gotham_city.mp4': ['gotham_city.mp4', 'video/mp4'],
+  '/gotham_1.jpg': ['gotham_1.jpg', 'image/jpeg'], '/gotham_city.jpg': ['gotham_city.jpg', 'image/jpeg']
 };
 const WEEK = 7 * 864e5;
 const EMOJIS = ['🦇', '🃏', '🚀', '🔥', '⚡', '🛠️', '🎮', '🐺', '🦅', '👑', '💎', '🎯'];
@@ -33,6 +34,23 @@ db.secret = db.secret || crypto.randomBytes(32).toString('hex');
 db.urev = db.urev || 1;
 db.gchat = db.gchat || [];   /* الشات العام لكل مستخدمين الموقع */
 const nid = () => db.seq++;
+
+/* صور الأعضاء ملفات مستقلة (مجلد img جنب data.json) عشان data.json يبقى صغير وحفظه سريع */
+const IMG_DIR = path.join(process.env.DATA_DIR || __dirname, 'img');
+fs.mkdirSync(IMG_DIR, { recursive: true });
+const imgFile = (id, kind) => path.join(IMG_DIR, id + '_' + kind);
+function delImg(id, kind) { try { fs.unlinkSync(imgFile(id, kind)); } catch (e) {} }
+function putImg(id, kind, dataUrl) {            /* يرجّع القيمة اللي تنحفظ بسجل العضو */
+  const m = typeof dataUrl === 'string' && /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(dataUrl);
+  if (!m) { delImg(id, kind); return ''; }
+  fs.writeFileSync(imgFile(id, kind), Buffer.from(m[2], 'base64'));
+  return 'f:' + m[1];
+}
+/* ترحيل الصور القديمة (كانت داخل data.json) إلى ملفات */
+let migrated = 0;
+db.users.forEach(u => ['avatar', 'banner'].forEach(k => {
+  if (typeof u[k] === 'string' && u[k].startsWith('data:')) { u[k] = putImg(u.id, k, u[k]); migrated++; }
+}));
 
 function flush() {
   fs.writeFileSync(DATA + '.tmp', JSON.stringify(db));
@@ -86,6 +104,8 @@ if (!db.teams) {
   ['roles', 'tasks', 'daily', 'dailyGen', 'ideas', 'chat', 'news', 'settings', 'rev'].forEach(k => delete db[k]);
   save();
 }
+
+if (migrated) { save(); console.log('تم ترحيل', migrated, 'صورة إلى ملفات'); }
 
 /* ---------- الباسورد والتوكن ---------- */
 function hashPw(pw) {
@@ -164,19 +184,41 @@ function reply(res, code, headers, data) {
 function send(res, code, obj) {
   reply(res, code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, Buffer.from(JSON.stringify(obj)));
 }
+/* الملفات النصية تنضغط مرة وحدة وتنحفظ بالذاكرة، والصور والفيديو تنرسل بالتدفق مع دعم Range (ضروري للفيديو بالجوال) */
+const fileCache = {};
 function serveFile(req, res, file, type) {
   const full = path.join(__dirname, file);
   const st = fs.statSync(full);
   const tag = '"' + st.size + '-' + Math.round(st.mtimeMs) + '"';
-  if (type.indexOf('image/') === 0) {          /* الصور: بدون ضغط، وتنكاش يوم كامل */
-    const ih = { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', ETag: tag };
-    if (req.headers['if-none-match'] === tag) { res.writeHead(304, ih); return res.end(); }
-    res.writeHead(200, ih);
-    return res.end(fs.readFileSync(full));
-  }
-  const headers = { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', ETag: tag };
+  const bin = type.indexOf('text/') !== 0;
+  const headers = bin
+    ? { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', ETag: tag, 'Accept-Ranges': 'bytes' }
+    : { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', ETag: tag, Vary: 'Accept-Encoding' };
   if (req.headers['if-none-match'] === tag) { res.writeHead(304, headers); return res.end(); }
-  reply(res, 200, headers, fs.readFileSync(full));
+  if (bin) {
+    let start = 0, end = st.size - 1, code = 200;
+    const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (r && (r[1] || r[2])) {
+      if (r[1]) { start = +r[1]; if (r[2]) end = Math.min(+r[2], end); }
+      else start = Math.max(0, st.size - +r[2]);
+      if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); return res.end(); }
+      code = 206; headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + st.size;
+    }
+    headers['Content-Length'] = end - start + 1;
+    res.writeHead(code, headers);
+    return fs.createReadStream(full, { start, end }).on('error', () => res.destroy()).pipe(res);
+  }
+  let c = fileCache[file];
+  if (!c || c.tag !== tag) {
+    const raw = fs.readFileSync(full);
+    c = fileCache[file] = { tag, raw, gz: zlib.gzipSync(raw, { level: 9 }) };
+  }
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  if (gz) headers['Content-Encoding'] = 'gzip';
+  const body = gz ? c.gz : c.raw;
+  headers['Content-Length'] = body.length;
+  res.writeHead(200, headers);
+  res.end(body);
 }
 function readBody(req) {
   return new Promise((ok, no) => {
@@ -483,8 +525,10 @@ function route(req, res, p, url, body) {
     if (banner === false) return send(res, 400, { error: 'البانر غير صالح أو كبير' });
     const u = {
       id: nid(), username, name: clean(body.name, 40) || username, hash: hashPw(password),
-      bio: clean(body.bio, 300), avatar: avatar || '', banner: banner || '', imgV: Date.now()
+      bio: clean(body.bio, 300), avatar: '', banner: '', imgV: Date.now()
     };
+    u.avatar = putImg(u.id, 'avatar', avatar);
+    u.banner = putImg(u.id, 'banner', banner);
     db.users.push(u);
     save();
     hit('signup|' + ip, 36e5);
@@ -534,8 +578,8 @@ function route(req, res, p, url, body) {
     if (b === false) return bad('البانر غير صالح أو كبير');
     if (name) me.name = name;
     if ('bio' in body) me.bio = clean(body.bio, 300);
-    if (a !== undefined) me.avatar = a || '';
-    if (b !== undefined) me.banner = b || '';
+    if (a !== undefined) me.avatar = putImg(me.id, 'avatar', a);
+    if (b !== undefined) me.banner = putImg(me.id, 'banner', b);
     me.imgV = Date.now();
     db.urev++; save();
     return send(res, 200, { ok: true });
@@ -607,15 +651,17 @@ function route(req, res, p, url, body) {
 
 function serveImg(res, id, kind) {
   const u = db.users.find(x => x.id === id);
-  const data = u && u[kind];
-  const mt = data && data.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
-  if (!mt) { res.writeHead(404); return res.end(); }
+  const mt = u && /^f:(image\/(?:jpeg|png|webp|gif))$/.exec(u[kind] || '');
+  let buf = null;
+  if (mt) { try { buf = fs.readFileSync(imgFile(id, kind)); } catch (e) {} }
+  if (!buf) { res.writeHead(404); return res.end(); }
   res.writeHead(200, {
     'Content-Type': mt[1],
+    'Content-Length': buf.length,
     'Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff'
   });
-  res.end(Buffer.from(mt[2], 'base64'));
+  res.end(buf);
 }
 
 const server = http.createServer(async (req, res) => {
