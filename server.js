@@ -138,12 +138,16 @@ const pubUser = u => ({
   id: u.id, name: u.name, username: u.username, bio: u.bio || '',
   hasAvatar: !!u.avatar, hasBanner: !!u.banner, imgV: u.imgV || 0
 });
-const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const MAX_AVATAR = 200000, MAX_BANNER = 450000;
+const IMG_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const MAX_AVATAR = 200000, MAX_BANNER = 450000, MAX_GIF = 1000000;
 /* null = ما فيه صورة، false = غير صالحة */
-function imgOk(v, max) {
+/* gif مسموح للبانر بس (بدون ما ينضغط عشان يتحرك) */
+function imgOk(v, max, gif) {
   if (v == null || v === '') return null;
-  if (typeof v !== 'string' || v.length > max || !IMG_RE.test(v)) return false;
+  if (typeof v !== 'string') return false;
+  const isGif = v.startsWith('data:image/gif');
+  if (isGif && !gif) return false;
+  if (v.length > (isGif ? MAX_GIF : max) || !IMG_RE.test(v)) return false;
   return v;
 }
 
@@ -170,7 +174,7 @@ function serveFile(req, res, file, type) {
 function readBody(req) {
   return new Promise((ok, no) => {
     let d = '';
-    req.on('data', c => { d += c; if (d.length > 1.2e6) { no(new Error('big')); req.destroy(); } });
+    req.on('data', c => { d += c; if (d.length > 1.7e6) { no(new Error('big')); req.destroy(); } });
     req.on('end', () => { try { ok((d && JSON.parse(d)) || {}); } catch (e) { ok({}); } });
     req.on('error', no);
   });
@@ -356,7 +360,7 @@ function teamRoute(req, res, me, t, sub, url, body) {
     if (!targets.length) return bad('اختر عضو على الأقل');
     news(t, titles.length > 1 ? '🎯 نزلت ' + titles.length + ' مهام جديدة' : '🎯 مهمة جديدة: «' + titles[0] + '»');
     targets.forEach(a => titles.forEach(title => {
-      t.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, percent: 0 });
+      t.tasks.push({ id: nid(), title, desc: clean(body.desc, 400), date, assignee: a, by: me.id, percent: 0 });
     }));
     return ok();
   }
@@ -467,7 +471,7 @@ function route(req, res, p, url, body) {
     if (!/^[a-z0-9_]{3,20}$/.test(username)) return send(res, 400, { error: 'اسم المستخدم: إنجليزي أو أرقام أو _ (من 3 إلى 20)' });
     if (password.length < 4) return send(res, 400, { error: 'الباسورد 4 حروف على الأقل' });
     if (db.users.some(u => u.username === username)) return send(res, 400, { error: 'اسم المستخدم مأخوذ' });
-    const avatar = imgOk(body.avatar, MAX_AVATAR), banner = imgOk(body.banner, MAX_BANNER);
+    const avatar = imgOk(body.avatar, MAX_AVATAR), banner = imgOk(body.banner, MAX_BANNER, true);
     if (avatar === false) return send(res, 400, { error: 'الصورة الشخصية غير صالحة أو كبيرة' });
     if (banner === false) return send(res, 400, { error: 'البانر غير صالح أو كبير' });
     const u = {
@@ -508,10 +512,17 @@ function route(req, res, p, url, body) {
     });
   }
 
+  /* ملف عام لأي مستخدم (للشات العام وغيره) */
+  let um;
+  if (m === 'GET' && (um = p.match(/^\/api\/users\/(\d+)$/))) {
+    const u = db.users.find(x => x.id === +um[1]);
+    return u ? send(res, 200, { user: pubUser(u) }) : bad('غير موجود', 404);
+  }
+
   if (m === 'POST' && p === '/api/profile') {
     const name = clean(body.name, 40);
     const a = body.avatar === undefined ? undefined : imgOk(body.avatar, MAX_AVATAR);
-    const b = body.banner === undefined ? undefined : imgOk(body.banner, MAX_BANNER);
+    const b = body.banner === undefined ? undefined : imgOk(body.banner, MAX_BANNER, true);
     if (a === false) return bad('الصورة الشخصية غير صالحة أو كبيرة');
     if (b === false) return bad('البانر غير صالح أو كبير');
     if (name) me.name = name;
@@ -590,7 +601,7 @@ function route(req, res, p, url, body) {
 function serveImg(res, id, kind) {
   const u = db.users.find(x => x.id === id);
   const data = u && u[kind];
-  const mt = data && data.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  const mt = data && data.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
   if (!mt) { res.writeHead(404); return res.end(); }
   res.writeHead(200, {
     'Content-Type': mt[1],
