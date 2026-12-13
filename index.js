@@ -95,7 +95,7 @@ async function api(url, method, body) {
   try {
     r = await fetch('/api' + url, {
       method: method || 'GET',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sent },
+      headers: sent ? { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sent } : { 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
       signal: ctl.signal
     });
@@ -121,6 +121,7 @@ async function loadHome() {
   var asked = token;
   var d = await api('/me');
   if (asked !== token || teamId) return;
+  if (d.token) { token = d.token; store.set('token', d.token); }
   HOME = d; me = d.me; render();
 }
 async function load() {
@@ -162,7 +163,14 @@ function showBoot(msg, failed) {
 }
 function bootFail() { if (token) showBoot('ما قدرت أتصل بالسيرفر', true); }
 function start() {
-  if (!token) return showAuth('login');
+  if (!token) {
+    /* ما فيه توكن بالمتصفح؟ نجرب الكوكي قبل ما نطلب كلمة المرور */
+    showBoot('جاري التحميل...');
+    return fetch('/api/me', { headers: { 'Content-Type': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.token) { token = d.token; store.set('token', d.token); start(); } else showAuth('login'); })
+      .catch(function () { showAuth('login'); });
+  }
   (teamId ? load() : loadHome()).catch(bootFail);
 }
 function retryBoot() { showBoot('جاري التحميل...'); start(); }
@@ -214,6 +222,7 @@ async function doSignup(ev) {
 }
 function enter(t) { token = t; store.set('token', t); goHome(); }
 function logout() {
+  try { fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' } }).catch(function () {}); } catch (e) {}
   store.del('token'); store.del('teamId');
   token = null; GC = null; S = HOME = me = null; teamId = 0; moreOpen = false; editImg = {}; lastView = '';
   byId('view').innerHTML = ''; byId('sheet').innerHTML = '';
@@ -770,4 +779,6 @@ function leaveTeam() {
 }
 
 /* ---------- البداية: الحساب محفوظ فتدخل على طول ---------- */
+/* نطلب من المتصفح ما يمسح بيانات الموقع تلقائيًا */
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 start();
