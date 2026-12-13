@@ -500,7 +500,7 @@ function profileForm(u) {
 
 function homeView() {
   var teams = HOME.teams;
-  return '<div class="welcome"><video class="vbg" muted loop playsinline preload="metadata" poster="/gotham_1.jpg" aria-hidden="true"><source src="/gotham_1.mp4" type="video/mp4"></video><div class="rocket">🦇</div><h2>هلا ' + esc(me.name) + '، وش ناوي تسوي؟</h2>' +
+  return '<div class="welcome"><img class="vbg" data-gif="/gotham_1.gif?v=1" style="background:url(/gotham_1.jpg) center/cover" alt="" decoding="async" aria-hidden="true"><div class="rocket">🦇</div><h2>هلا ' + esc(me.name) + '، وش ناوي تسوي؟</h2>' +
     '<p class="muted">أنشئ فريقك أو ادخل فريق موجود</p></div>' +
     '<div class="choices">' +
     '<button class="choice" onclick="showCreate()"><span class="ic">✨</span><b>إنشاء فريق</b><span class="muted">سوّ فريقك ويبدأ أسبوعكم على طول</span></button>' +
@@ -938,19 +938,23 @@ new MutationObserver(function (recs) {
 }).observe(document.body, { childList: true, subtree: true, characterData: true });
 paint(document.body);
 
-/* الفيديو يشتغل بس وهو ظاهر، ويوقف لو الجهاز موفّر طاقة أو المستخدم مقلل الحركة */
+/* الـ GIF ما يتحمل إلا بعد ما تفتح الصفحة ولما يكون ظاهر، ولا يتحمل لو الجهاز موفّر بيانات أو المستخدم مقلل الحركة */
 var LOWPOWER = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || !!(navigator.connection && navigator.connection.saveData);
-var vio = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
-  es.forEach(function (e) { if (e.isIntersecting && !LOWPOWER) { var p = e.target.play(); if (p && p.catch) p.catch(function () {}); } else e.target.pause(); });
+var pageReady = document.readyState === 'complete';
+function showGif(el) { el.src = el.getAttribute('data-gif'); el.removeAttribute('data-gif'); }
+var gio = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+  es.forEach(function (e) { if (e.isIntersecting) { gio.unobserve(e.target); showGif(e.target); } });
 }) : null;
-function watchVideos() {
-  document.querySelectorAll('video.vbg:not([data-w])').forEach(function (v) {
-    v.dataset.w = 1; v.muted = true;
-    if (vio) vio.observe(v); else if (!LOWPOWER) v.play().catch(function () {});
+function watchGifs() {
+  if (LOWPOWER || !pageReady) return;
+  document.querySelectorAll('img.vbg[data-gif]:not([data-w])').forEach(function (el) {
+    el.dataset.w = 1;
+    if (gio) gio.observe(el); else showGif(el);
   });
 }
-new MutationObserver(watchVideos).observe(document.body, { childList: true, subtree: true });
-watchVideos();
+new MutationObserver(watchGifs).observe(document.body, { childList: true, subtree: true });
+if (pageReady) watchGifs();
+else window.addEventListener('load', function () { pageReady = true; watchGifs(); });
 
 /* ---------- البداية: الحساب محفوظ فتدخل على طول ---------- */
 /* نطلب من المتصفح ما يمسح بيانات الموقع تلقائيًا */
